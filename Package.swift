@@ -26,6 +26,13 @@ let kPackage = Package(
         .package(
             url: "https://github.com/apple/swift-argument-parser.git",
             from: "1.5.0"
+        ),
+        // Test-only: the Gherkin runner for the specs in Specs/. Only the
+        // SwiftCloneDetectorSpecs target uses it, so a package that depends on
+        // SwiftCloneDetectorKit never fetches it.
+        .package(
+            url: "https://github.com/Joseph-Cursio/SwiftGherkin.git",
+            from: "0.1.0"
         )
     ],
     targets: [
@@ -57,6 +64,20 @@ let kPackage = Package(
                 "SwiftCloneDetectorKit",
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ],
+            swiftSettings: kSwiftSettings
+        ),
+        // The living documentation: Specs/Features run as tests. See Specs/README.md.
+        .testTarget(
+            name: "SwiftCloneDetectorSpecs",
+            dependencies: [
+                "SwiftCloneDetectorKit",
+                "swift-clone-detector",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "Gherkin", package: "SwiftGherkin"),
+                .product(name: "GherkinTesting", package: "SwiftGherkin")
+            ],
+            path: "Specs/SwiftCloneDetectorSpecs",
             swiftSettings: kSwiftSettings
         )
     ]
