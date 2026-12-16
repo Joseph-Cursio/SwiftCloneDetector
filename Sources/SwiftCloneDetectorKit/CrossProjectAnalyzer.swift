@@ -59,10 +59,12 @@ public struct CrossProjectAnalyzer: Sendable {
     public func analyze(_ classes: [CloneClass]) -> [CrossProjectClone] {
         var result: [CrossProjectClone] = []
         for cloneClass in classes {
-            var owners: [String: ProjectRoot] = [:]
+            // Keyed by path: two projects can share a name, as App1/Sources and
+            // App2/Sources do, and would otherwise count as one.
+            var owners: [[String]: ProjectRoot] = [:]
             for instance in cloneClass.instances {
                 guard let root = project(for: instance.path) else { continue }
-                owners[root.name] = root
+                owners[Self.components(of: root.path)] = root
             }
             guard owners.count >= Self.minimumProjectSpan else { continue }
 
@@ -70,7 +72,7 @@ public struct CrossProjectAnalyzer: Sendable {
             let kind: CrossProjectKind = involvesShared ? .duplicatedFromShared : .hoistCandidate
             result.append(CrossProjectClone(
                 cloneClass: cloneClass,
-                projects: owners.keys.sorted(),
+                projects: owners.values.map(\.name).sorted(),
                 kind: kind
             ))
         }
