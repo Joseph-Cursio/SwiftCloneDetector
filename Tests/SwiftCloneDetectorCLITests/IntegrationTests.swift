@@ -293,6 +293,19 @@ struct IntegrationTests {
 
     // MARK: Sequence clones
 
+    @Test("a run skips generated files unless --include-generated is given")
+    func skipsGeneratedEndToEnd() throws {
+        try withTree(["a.swift": kDupOne, "b.swift": "// DO NOT EDIT.\n" + kDupOne]) { root in
+            let skipped = try run([root.path])
+            #expect(skipped.exit == nil)
+            #expect(skipped.output.contains("(1 generated file(s) skipped"))
+
+            let included = try run(["--include-generated", root.path])
+            #expect(included.exit == 2)
+            #expect(included.output.contains("skipped") == false)
+        }
+    }
+
     @Test("--sequence detects a statement run the subtree pass misses")
     func sequenceFindsRun() throws {
         let runSource = """
