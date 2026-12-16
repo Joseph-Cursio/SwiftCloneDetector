@@ -10,7 +10,8 @@
 /// projects it touches and what to do about it.
 public struct CrossProjectClone: Sendable {
     public let cloneClass: CloneClass
-    /// Distinct project names the clone spans, sorted.
+    /// The name of each project the clone spans, sorted. Two projects of one name
+    /// are both listed.
     public let projects: [String]
     public let kind: CrossProjectKind
 

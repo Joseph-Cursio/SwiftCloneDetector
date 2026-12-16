@@ -221,8 +221,9 @@ project boundaries is reported, split into two actionable groups:
 | **Duplicated from shared** | a consumer re-copied code that already exists in the shared library | delete the copy, import the library's version |
 
 Each file is assigned to a project by path prefix, and the project name is the
-last path component. Combines with `--type2` (default) or `--type3`, and exits
-`2` when any cross-project clone is found.
+last path component, or as many as it takes to tell two projects apart, such as
+`App1/Sources` and `App2/Sources`. Combines with `--type2` (default) or
+`--type3`, and exits `2` when any cross-project clone is found.
 
 ## Specs
 

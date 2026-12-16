@@ -97,6 +97,44 @@ struct CrossProjectAnalyzerTests {
         #expect(analyzer.analyze(classes).isEmpty)
     }
 
+    // Projects were once told apart by name alone, so these two counted as one and
+    // the clone was dropped as confined to it.
+    @Test("two projects with one name are still two projects")
+    func tellsSameNamedProjectsApart() {
+        let analyzer = CrossProjectAnalyzer(roots: [
+            ProjectRoot(name: "Sources", path: "/work/App1/Sources"),
+            ProjectRoot(name: "Sources", path: "/work/App2/Sources"),
+        ])
+        let cross = analyzer.analyze([
+            cloneClass(["/work/App1/Sources/A.swift", "/work/App2/Sources/A.swift"]),
+        ])
+        #expect(cross.map(\.projects) == [["Sources", "Sources"]])
+        #expect(cross.first?.kind == .hoistCandidate)
+    }
+
+    // Both orders: the last instance of a name used to decide whether it was shared.
+    @Test("a shared project counts as shared beside consumers of its name", arguments: [false, true])
+    func sharedKeepsItsKind(reversed: Bool) {
+        let analyzer = CrossProjectAnalyzer(roots: [
+            ProjectRoot(name: "Sources", path: "/work/Lib/Sources", isShared: true),
+            ProjectRoot(name: "Sources", path: "/work/App/Sources"),
+            ProjectRoot(name: "Tool", path: "/work/Tool"),
+        ])
+        let paths = ["/work/Lib/Sources/A.swift", "/work/App/Sources/A.swift", "/work/Tool/A.swift"]
+        let cross = analyzer.analyze([cloneClass(reversed ? paths.reversed() : paths)])
+        #expect(cross.map(\.kind) == [.duplicatedFromShared])
+        #expect(cross.first?.projects == ["Sources", "Sources", "Tool"])
+    }
+
+    @Test("a root given twice is one project")
+    func repeatedRootIsOneProject() {
+        let analyzer = CrossProjectAnalyzer(roots: [
+            ProjectRoot(name: "App", path: "/work/App"),
+            ProjectRoot(name: "App", path: "/work/App/"),
+        ])
+        #expect(analyzer.analyze([cloneClass(["/work/App/A.swift", "/work/App/B.swift"])]).isEmpty)
+    }
+
     @Test("ignores instances outside every known project root")
     func ignoresUnknownFiles() {
         let analyzer = CrossProjectAnalyzer(roots: roots)

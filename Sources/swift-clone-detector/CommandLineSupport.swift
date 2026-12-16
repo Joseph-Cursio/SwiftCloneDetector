@@ -10,15 +10,28 @@ import Foundation
 import SwiftCloneDetectorKit
 
 /// Build the project-root set: each consumer path plus each shared path, named
-/// by its last path component.
+/// by its last path component, or by more of them where two roots share it.
 func projectRoots(consumers: [String], shared: [String]) -> [ProjectRoot] {
-    consumers.map { ProjectRoot(name: projectName(for: $0), path: $0) }
-        + shared.map { ProjectRoot(name: projectName(for: $0), path: $0, isShared: true) }
+    let paths = consumers + shared
+    return consumers.map { ProjectRoot(name: projectName(for: $0, among: paths), path: $0) }
+        + shared.map { ProjectRoot(name: projectName(for: $0, among: paths), path: $0, isShared: true) }
 }
 
-func projectName(for path: String) -> String {
-    let components = path.split(separator: "/", omittingEmptySubsequences: true)
-    return components.last.map(String.init) ?? path
+/// The shortest end of `path` that no other path in `paths` also ends with, so a
+/// report that names `App1/Sources` and `App2/Sources` says which is which. All of
+/// `path` if another path ends with the whole of it.
+func projectName(for path: String, among paths: [String]) -> String {
+    let components = path.split(separator: "/")
+    let others = paths
+        .map { $0.split(separator: "/") }
+        .filter { $0 != components }
+    let length = components.indices
+        .map { $0 + 1 }
+        .first { length in
+            others.allSatisfy { $0.suffix(length) != components.suffix(length) }
+        }
+    let name = components.suffix(length ?? components.count).joined(separator: "/")
+    return name.isEmpty ? path : name
 }
 
 // Skip generated/derived trees: SwiftPM build dirs (.build, .build-coverage,
