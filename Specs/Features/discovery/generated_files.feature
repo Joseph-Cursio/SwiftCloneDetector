@@ -96,9 +96,6 @@ Feature: Generated files are left out unless --include-generated is given
       Given a Swift file with "Do not edit." on line 41 of its header comment
       Then the file is generated: no
 
-    # With CRLF line endings the whole file reads as one line, so a marker anywhere in it counts if the file starts
-    # with a comment, and a hand-written file is left out of the scan.
-    @wip
     Scenario: A file with CRLF line endings is searched line by line too
       Given the Swift file, with CRLF line endings:
         """swift

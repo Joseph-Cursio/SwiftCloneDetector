@@ -98,6 +98,18 @@ struct GeneratedSourceTests {
         #expect(GeneratedSource.isGenerated(source) == false)
     }
 
+    // "\r\n" is one Character in Swift, so splitting on "\n" alone left a CRLF
+    // file as a single line, and a marker anywhere in it read as a header marker.
+    @Test("line endings don't change the answer", arguments: ["\n", "\r\n", "\r"])
+    func lineEndings(_ newline: String) {
+        let handWritten = ["// Model.swift", "struct Model {}", "let note = \"do not edit\""]
+        let generated = ["// Model.swift", "", "// DO NOT EDIT.", "struct Model {}"]
+        let pastTheLimit = Array(repeating: "//", count: 40) + ["// DO NOT EDIT."]
+        #expect(GeneratedSource.isGenerated(handWritten.joined(separator: newline)) == false)
+        #expect(GeneratedSource.isGenerated(generated.joined(separator: newline)))
+        #expect(GeneratedSource.isGenerated(pastTheLimit.joined(separator: newline)) == false)
+    }
+
     @Test("an empty file is not generated")
     func ignoresEmpty() {
         #expect(GeneratedSource.isGenerated("") == false)
