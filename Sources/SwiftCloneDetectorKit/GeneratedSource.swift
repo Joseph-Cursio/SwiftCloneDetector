@@ -48,12 +48,12 @@ public enum GeneratedSource {
     /// not scale with a large generated file.
     public static func isGenerated(_ text: String) -> Bool {
         let lines = text.split(
-            separator: "\n",
             maxSplits: headerLineLimit,
-            omittingEmptySubsequences: false
+            omittingEmptySubsequences: false,
+            whereSeparator: isLineEnding
         )
         for line in lines.prefix(headerLineLimit) {
-            let trimmed = line.drop { $0 == " " || $0 == "\t" || $0 == "\r" }
+            let trimmed = line.drop { $0 == " " || $0 == "\t" }
             if trimmed.isEmpty {
                 continue
             }
@@ -66,6 +66,12 @@ public enum GeneratedSource {
             }
         }
         return false
+    }
+
+    /// Whether `character` ends a line of Swift. CR LF is one `Character`, equal to
+    /// neither of its halves, so a file saved on Windows has no `"\n"` to split on.
+    private static func isLineEnding(_ character: Character) -> Bool {
+        character == "\n" || character == "\r\n" || character == "\r"
     }
 
     /// Lines a header may contain before the code starts: line and block
