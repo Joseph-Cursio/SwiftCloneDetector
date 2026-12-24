@@ -36,8 +36,11 @@ SwiftPM package; depends on swift-syntax (parsing) and swift-argument-parser
    or above `--min-mass` nodes are recorded.
 3. **Bucket** fragments by hash, then **confirm** each bucket with a full
    structural signature (guards against hash collisions).
-4. **Subsume** — report the largest clone in a nest and drop the sub-clones it
-   contains, so a duplicated function is reported once, not once per nested loop.
+4. **Subsume** — report the largest clone in a nest and drop a sub-clone whose
+   every copy is inside a larger reported clone, so a duplicated function is
+   reported once, not once per nested loop. A sub-clone with a copy anywhere else
+   is reported too, with all of its copies. Known exception: a function copied both
+   inside and outside a type is reported twice.
 
 ### Type-3 — near-miss clustering (`NearMissFinder`)
 
@@ -55,11 +58,19 @@ Deckard-style **characteristic vector** instead:
    node-kind weight is below `--min-distinctiveness` (1.55). A fragment built only
    from constructs every other fragment also uses matches anything of its size,
    which is how four unrelated memberwise initialisers scored 90%. The floor is
-   ignored when it could not mean anything: under `--uniform-weighting`, or on an
-   input too small to have a shape.
+   ignored when it could not mean anything: under `--uniform-weighting`, or in a
+   scan of fewer than 30 fragments.
 4. Cluster subtrees of the **same anchor kind** whose vectors score ≥
-   `--similarity` (weighted Sørensen–Dice) via union-find. Exact copies
-   (identical signature) are excluded — they belong to the Type-1/2 pass.
+   `--similarity` (weighted Sørensen–Dice) via union-find. Any two members of types
+   are one kind, and so are any two statements or top-level declarations, so a
+   method can match an initializer. Every pair in a class has to reach the
+   threshold and a fragment goes in one class, the largest placed first, so a near
+   copy can go unreported when its match is also near to something larger. Two
+   fragments with an identical signature don't make a pair — exact and renamed
+   copies belong to the Type-1/2 pass — though both can be listed in a class that a
+   third fragment brings them into. The signature treats all names as one, so a copy
+   with two names swapped is left out here, while Type-2 rejects it as renamed
+   inconsistently: neither pass reports it.
 5. **Require shared naming** — two fragments must also have at least
    `--min-identifier-overlap` (0.25) of their distinct identifiers in common,
    weighted by how rare each name is across files. The vector is blind to names,
@@ -72,7 +83,8 @@ Deckard-style **characteristic vector** instead:
    statement) the two are similar enough to cluster together. Members contained
    inside another member of the *same* cluster are discarded, keeping the
    largest. Type-1/2 needs no such step: a parent and child never share an exact
-   signature.
+   signature. Known gap: a fragment clustered with its own parent isn't compared
+   further, so its near copy elsewhere can go unreported.
 7. Subsume nested clusters, same as above, and report each class with its
    minimum pairwise similarity.
 
@@ -86,10 +98,17 @@ swift-clone-detector . --all              # every pass
 swift-clone-detector . --type3 --sequence # or name the ones you want
 ```
 
-Naming none still runs the subtree pass alone. A mixed report labels each class
-with the pass that found it, because "exact" and "87% similar" are different
-claims. Merging never lets a weaker claim hide a stronger one: a near-miss class
-does not subsume an exact match it happens to contain.
+Naming none still runs the subtree pass alone, and `--type3 --sequence` runs those
+two without it. `--type1` wins over `--type2` and applies to `--sequence` too, but
+not to `--type3`. When the clones found come from more than one pass, the text
+report labels each class with its pass, because "exact" and "87% similar" are
+different claims. The other formats don't yet: JSON gives no pass, and SARIF files
+every class under `type1-2-clone`.
+
+A class whose every copy is inside a larger reported one is dropped, but merging
+never lets a weaker claim hide a stronger one — exact, then sequence, then
+near-miss. So a near-miss class does not subsume an exact match it happens to
+contain.
 
 **No single pass finds everything.** Duplication spanning more than one
 declaration — two classes sharing a run of stored properties and a method — is
@@ -110,14 +129,20 @@ swift run swift-clone-detector --type3 --min-mass 90 --similarity 0.88 /path/to/
 swift run swift-clone-detector --sequence --min-mass 40 /path/to/Sources
 ```
 
-`--sequence` catches a copy-pasted **run of consecutive statements** that the
-default pass misses because it spans a sub-list of a function body, not a single
-subtree (e.g. four statements lifted out of one function into the middle of
+`--sequence` catches a copy-pasted **run of two or more consecutive statements or
+members** that the default pass misses because it spans a sub-list of a body, not a
+single subtree (e.g. four statements lifted out of one function into the middle of
 another). It hashes each statement, finds the maximal matching runs across every
 statement/member list, and confirms them with the same consistent-renaming check
 as the exact pass — so these are reported as Type-1/2 clones (a sequence clone is
 an exact/renamed duplication; only the *shape* it spans differs). `--min-mass`
-floors the run's total node count.
+floors the run's total node count. A run of only `import` declarations is not
+reported; one that goes on past them is, imports included.
+
+Known gap: only the longest run of one shape is checked. When a copied run is next
+to a statement that has the same shape in both places but other names, the longer
+run is rejected and the copied one inside it is missed. `--sequence --type1` can
+still find a word-for-word copy.
 
 Runs must also share naming, as near-miss fragments must: a list of one repeated
 shape — enum cases, stored properties, `static let` constants — matches itself at
@@ -126,7 +151,10 @@ whose identifiers overlap by less than `--min-identifier-overlap` are not
 reported as copies of each other. The subtree pass is not gated: matching renamed
 copies is what it is for.
 
-`--min-mass` is the precision dial (higher = fewer, larger clones). Exit code is
+`--min-mass` (default `20` syntax nodes) is the precision dial (higher = fewer,
+larger clones). `--min-lines` (default `2`, `1` = off) drops code that spans fewer
+lines, from its first line of code to its last. It is applied to each copy, so one
+written on a single line is left out by default. Exit code is
 `2` when clones are found (handy for CI gating), `0` when clean, and `64`
 (`EX_USAGE`) on a usage error. Run `--help` for the full option list (the CLI is
 built on swift-argument-parser, so `--help` and `--version` are generated).
@@ -140,7 +168,16 @@ the size floor while being semantically thin. Off by default (`0`).
 `--min-identifier-overlap F` (default `0.25`, `0` = off) is the shared-naming
 gate on the near-miss and sequence passes described above. It is a weighted
 Jaccard index over distinct identifiers: a name used in most files, such as
-`String` or `id`, counts for little; one used in a handful counts for a lot.
+`String` or `id`, counts for little; one used in a handful counts for a lot. The
+files being compared count too, so in a scan of just two files the names they share
+count for less than the rest.
+
+Paths may be files or folders, and default to the current folder. A folder is
+searched at any depth for files ending in `.swift`, hidden folders included, and
+all the paths are compared as one scan. A path that doesn't exist, or a file that
+isn't UTF-8, is ignored without a warning, unless no file is left to scan. Don't
+give paths that overlap: a file that two of them lead to is reported as a clone of
+itself.
 
 Build directories (`.build*`, `.swiftpm`, `DerivedData`, `.git`) are always
 skipped. Use `--exclude GLOB` (repeatable) to skip your own files — generated
@@ -222,18 +259,29 @@ project boundaries is reported, split into two actionable groups:
 
 Each file is assigned to a project by path prefix, and the project name is the
 last path component, or as many as it takes to tell two projects apart, such as
-`App1/Sources` and `App2/Sources`. Combines with `--type2` (default) or
+`App1/Sources` and `App2/Sources`. `--shared` does nothing without
+`--cross-project`. A clone found only in shared projects is listed as duplicated
+from shared too. Combines with `--type2` (default) or
 `--type3`, and exits `2` when any cross-project clone is found.
 
 ## Specs
 
 [`Specs/`](Specs/README.md) states these rules by example, as Gherkin scenarios
-that `swift test` runs: which files are
-[left out as generated](Specs/Features/discovery/generated_files.feature) or
-[by `--exclude`](Specs/Features/discovery/exclude_globs.feature), what a
-[renamed copy](Specs/Features/exact/renaming.feature) may change and still match,
-and which edits
-[keep a clone known to a baseline](Specs/Features/baseline/fingerprint.feature).
+that `swift test` runs. Behaviour that looks like a bug, or is still to be decided,
+is marked there too.
+
+- **Files:** which ones [the paths lead to](Specs/Features/discovery/paths.feature),
+  and which are left out [as generated](Specs/Features/discovery/generated_files.feature)
+  or [by `--exclude`](Specs/Features/discovery/exclude_globs.feature).
+- **Clones:** what a [renamed copy](Specs/Features/exact/renaming.feature) may change,
+  [how large](Specs/Features/exact/thresholds.feature) a clone has to be, what
+  [`--type3`](Specs/Features/near-miss/similarity.feature) calls a near copy and
+  [which names it must share](Specs/Features/near-miss/shared_names.feature), and which
+  [runs](Specs/Features/sequence/runs.feature) `--sequence` finds.
+- **Reports:** how [several passes](Specs/Features/passes/combining.feature) combine,
+  what [`--cross-project`](Specs/Features/cross-project/projects.feature) keeps, and
+  which edits [keep a clone known](Specs/Features/baseline/fingerprint.feature) to a
+  baseline.
 
 ## Limitations (by design)
 
@@ -247,9 +295,9 @@ and which edits
   `$ID1`, reuse preserved), so two fragments match only if they reuse identifiers
   in the same pattern — e.g. an all-`Int` struct no longer matches a
   `String, Int, String` one. Renaming is still not type-aware: type names are
-  renamed like any other identifier, so very small fragments (a lone
-  `let x: Int`) can still match across unrelated types. Raise `--min-mass` to
-  filter those.
+  renamed like any other identifier, so small fragments can still match across
+  unrelated types. The default `--min-mass` and `--min-lines` leave out the
+  smallest, such as a lone `let x: Int`; raise `--min-mass` to filter more.
 - **Type-3 clustering is O(n²)** within each anchor-kind/size band. Fine for
   small-to-medium codebases; a large tree would want LSH over the vectors (also
   Deckard's approach) to scale.
