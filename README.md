@@ -175,15 +175,17 @@ count for less than the rest.
 Paths may be files or folders, and default to the current folder. A folder is
 searched at any depth for files ending in `.swift`, hidden folders included, and
 all the paths are compared as one scan. A path that doesn't exist, or a file that
-isn't UTF-8, is ignored without a warning, unless no file is left to scan. Don't
-give paths that overlap: a file that two of them lead to is reported as a clone of
-itself.
+isn't UTF-8, is ignored without a warning, unless no file is left to scan. A file
+that several paths lead to, or a symbolic link, is scanned once. It is named by its
+own folder and not by a link to it, then by the deepest of the paths, then by the
+first.
 
 Build directories (`.build*`, `.swiftpm`, `DerivedData`, `.git`) are always
 skipped. Use `--exclude GLOB` (repeatable) to skip your own files — generated
 code, test scaffolding, fixtures. A glob matches a file's full path or its bare
 name, and `*` spans directory separators, so both `--exclude '*Tests.swift'` and
-`--exclude '*/Generated/*'` work:
+`--exclude '*/Generated/*'` work. A file with several names, through links or
+overlapping paths, is skipped only if each of them matches. For example:
 
 ```sh
 swift run swift-clone-detector --exclude '*Tests.swift' --exclude '*.pb.swift' Sources
@@ -257,7 +259,8 @@ project boundaries is reported, split into two actionable groups:
 | **Hoist candidates** | the same code in ≥2 consumers, not in the shared library | extract it into the shared library, import everywhere |
 | **Duplicated from shared** | a consumer re-copied code that already exists in the shared library | delete the copy, import the library's version |
 
-Each file is assigned to a project by path prefix, and the project name is the
+Each file is assigned to the project with the longest path that leads to it, or for
+a linked file, to the one that holds the file itself. The project name is the
 last path component, or as many as it takes to tell two projects apart, such as
 `App1/Sources` and `App2/Sources`. `--shared` does nothing without
 `--cross-project`. A clone found only in shared projects is listed as duplicated
