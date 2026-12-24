@@ -21,6 +21,10 @@ Specs/
   Features/
     discovery/               which files are scanned
     exact/                   the Type-1/2 pass
+    near-miss/               the Type-3 pass
+    sequence/                the --sequence pass
+    passes/                  how the passes combine
+    cross-project/           --cross-project mode
     baseline/                which clones a baseline has already
   SwiftCloneDetectorSpecs/   the test target: the step definitions, their own tests, and the tests that run every feature
 ```
@@ -29,7 +33,14 @@ So far:
 
 - [discovery/generated_files.feature](Features/discovery/generated_files.feature): which header comments mark a file as generated, and what `--include-generated` does.
 - [discovery/exclude_globs.feature](Features/discovery/exclude_globs.feature): which paths an `--exclude` glob drops, and which build directories are skipped without one.
+- [discovery/paths.feature](Features/discovery/paths.feature): which files the paths on the command line lead to.
 - [exact/renaming.feature](Features/exact/renaming.feature): what a copy may change and still match, under `--type1` and `--type2`.
+- [exact/thresholds.feature](Features/exact/thresholds.feature): how large a clone has to be, and when one inside another is reported.
+- [near-miss/similarity.feature](Features/near-miss/similarity.feature): what `--type3` calls a near copy, and what `--similarity` changes.
+- [near-miss/shared_names.feature](Features/near-miss/shared_names.feature): which pairs of one shape `--min-identifier-overlap` and `--min-distinctiveness` leave out.
+- [sequence/runs.feature](Features/sequence/runs.feature): which runs of statements or members `--sequence` finds.
+- [passes/combining.feature](Features/passes/combining.feature): which passes the options run, and how their clones make one report.
+- [cross-project/projects.feature](Features/cross-project/projects.feature): which clones `--cross-project` reports, and in which group.
 - [baseline/fingerprint.feature](Features/baseline/fingerprint.feature): which changes keep a clone known to a baseline, and which make it new.
 
 The parser and runner are [SwiftGherkin](https://github.com/Joseph-Cursio/SwiftGherkin)'s, not Cucumber's: a package with no dependencies of its own, which only the `SwiftCloneDetectorSpecs` target uses, so a package that depends on `SwiftCloneDetectorKit` never fetches it. It reads English keywords only, and its step phrases are a subset of Cucumber Expressions (STEPS.md says which). It is stricter than Cucumber about slips that would let a scenario pass having checked nothing: a scenario with no steps fails, an outline needs at least one example row, and a line under a Scenario, Background or Examples that looks like a step or keyword written wrongly (`then` in lower case, `Scenario` without its colon) is a parse error, not description.

@@ -28,6 +28,11 @@ final class CloneWorld {
         /// How many more it found that the baseline already has, or nil for a
         /// scan without one.
         let suppressed: Int?
+        /// The clones it reports with their projects, or nil for a scan without
+        /// --cross-project.
+        let crossProject: [CrossProjectClone]?
+        /// Whether the report would call every clone a near miss.
+        let nearMiss: Bool
     }
 
     /// The text of the one file a scenario about a single file gives.
@@ -54,12 +59,29 @@ final class CloneWorld {
 
     func write(_ text: String, to path: String) throws {
         try requireSwift(text)
+        try write(Data(text.utf8), to: path)
+    }
+
+    /// Write `text` as an editor set to Latin-1 would save it.
+    func writeLatin1(_ text: String, to path: String) throws {
+        try requireSwift(text)
+        guard let data = text.data(using: .isoLatin1) else {
+            throw StepFailure("The Swift file has a character that Latin-1 doesn't.")
+        }
+        try expect(
+            String(data: data, encoding: .utf8) == nil,
+            "The Swift file is the same in Latin-1 and UTF-8: it needs a character such as é."
+        )
+        try write(data, to: path)
+    }
+
+    private func write(_ data: Data, to path: String) throws {
         let url = project.appendingPathComponent(path)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
-        try text.write(to: url, atomically: true, encoding: .utf8)
+        try data.write(to: url)
         scan = nil
     }
 
@@ -82,22 +104,55 @@ final class CloneWorld {
     /// Scan `path`, relative to the project and empty for all of it, with the
     /// command line's `options`.
     func scan(_ path: String = "", options: [String] = [], againstBaseline: Bool = false) throws {
-        let target = path.isEmpty ? project.path : project.appendingPathComponent(path).path
-        let command: CloneDetectorCommand
-        do {
-            command = try CloneDetectorCommand.parse(options + [target])
-        } catch {
-            throw StepFailure("The command line is refused: \(CloneDetectorCommand.message(for: error))")
-        }
+        let command = try parse(options + [path])
 
         // What the rest of this doesn't do would be ignored without a word.
         try expect(
-            command.paths == [target] && !command.crossProject && command.sharedPaths.isEmpty
+            command.paths == [path] && !command.crossProject && command.sharedPaths.isEmpty
                 && command.baselinePath == nil && command.writeBaselinePath == nil,
             "A scan here takes no other path, and not --cross-project, --shared, --baseline or --write-baseline."
         )
+        try scan(command, baseline: againstBaseline ? requireBaseline() : nil)
+    }
 
-        let discovered = loadSwiftFiles(paths: command.paths, excluding: command.excludePatterns)
+    /// Scan as a command line run in the project's folder does.
+    func run(_ commandLine: String) throws {
+        let words = commandLine.split(separator: " ").map(String.init)
+        try expect(words.first == ToolInfo.name, "A command line starts with \(ToolInfo.name).")
+        let command = try parse(Array(words.dropFirst()))
+        try expect(
+            command.excludePatterns.isEmpty && command.baselinePath == nil && command.writeBaselinePath == nil,
+            "A command line here doesn't take --exclude, --baseline or --write-baseline."
+        )
+        try expect(
+            (command.paths + command.sharedPaths).allSatisfy { !$0.hasPrefix("/") && !$0.contains("..") },
+            "A path here is in the project's folder, and relative to it."
+        )
+        try scan(command, baseline: nil)
+    }
+
+    private func parse(_ arguments: [String]) throws -> CloneDetectorCommand {
+        do {
+            return try CloneDetectorCommand.parse(arguments)
+        } catch {
+            throw StepFailure("The command line is refused: \(CloneDetectorCommand.message(for: error))")
+        }
+    }
+
+    /// The calls `run()` and `runCrossProject()` make, with the paths taken from
+    /// the project's folder, as the tests share one current directory.
+    private func scan(_ command: CloneDetectorCommand, baseline: Baseline?) throws {
+        let roots = command.crossProject
+            ? projectRoots(consumers: command.paths, shared: command.sharedPaths)
+            : []
+        try expect(
+            !command.crossProject || roots.count >= kMinimumProjectRoots,
+            "One project is a usage error: --cross-project needs at least two project roots."
+        )
+        let discovered = loadSwiftFiles(
+            paths: command.scanPaths.map { "\(project.path)/\($0)" },
+            excluding: command.excludePatterns
+        )
         // In path order, as the order the file system lists files in would otherwise
         // decide which of two clones of one size comes first.
         let sources = command.scannable(discovered)
@@ -106,13 +161,17 @@ final class CloneWorld {
         try expect(!sources.isEmpty, "No files are left to scan, which is a usage error: no .swift files found.")
 
         let found = command.findClones(in: sources)
-        let split = try againstBaseline
-            ? partitionClasses(found, baseline: requireBaseline().fingerprintSet)
-            : (new: found, known: [])
+        let crossProject = command.crossProject ? CrossProjectAnalyzer(roots: roots).analyze(found) : nil
+        let split = partitionClasses(
+            crossProject?.map(\.cloneClass) ?? found,
+            baseline: baseline?.fingerprintSet ?? []
+        )
         scan = Scan(
             files: sources.map(\.path),
             reported: split.new,
-            suppressed: againstBaseline ? split.known.count : nil
+            suppressed: baseline == nil ? nil : split.known.count,
+            crossProject: crossProject,
+            nearMiss: command.reportsNearMiss
         )
     }
 

@@ -22,6 +22,7 @@ enum CloneSteps {
         try defineScans(in: &registry)
         try defineFileChecks(in: &registry)
         try defineCloneChecks(in: &registry)
+        try defineReportChecks(in: &registry)
         try defineBaselines(in: &registry)
         return registry
     }
@@ -44,6 +45,9 @@ enum CloneSteps {
         }
         try registry.define("the Swift file {string}:") { world, context in
             try world.write(context.docString().content, to: context.arguments[0].text)
+        }
+        try registry.define("the Swift file {string}, saved as Latin-1:") { world, context in
+            try world.writeLatin1(context.docString().content, to: context.arguments[0].text)
         }
         try registry.define("the Swift files:") { world, context in
             for path in try context.dataTable().singleColumn() {
@@ -69,6 +73,9 @@ enum CloneSteps {
         }
         try registry.define("the path {string} is scanned") { world, context in
             try world.scan(context.arguments[0].text)
+        }
+        try registry.define("the command {string} is run") { world, context in
+            try world.run(context.arguments[0].text)
         }
         try registry.define("the project is scanned against the baseline") { world, _ in
             try world.scan(againstBaseline: true)
@@ -112,6 +119,40 @@ enum CloneSteps {
         }
     }
 
+    private static func defineReportChecks(in registry: inout Registry) throws {
+        try registry.define("the cross-project clones reported are:") { world, context in
+            guard let clones = try world.requireScan().crossProject else {
+                throw StepFailure("The last scan was without --cross-project, so no clone has a group.")
+            }
+            let actual = clones.map { clone in
+                [
+                    group(for: clone.kind),
+                    clone.projects.joined(separator: " + "),
+                    CloneTable.instances(of: clone.cloneClass),
+                ]
+            }
+            try expectClones(actual, context.dataTable(), columns: ["group", "projects", "instances"])
+        }
+        try registry.define("the passes that found the clones are:") { world, context in
+            let actual = try world.requireScan().reported.map { [$0.pass.label, CloneTable.instances(of: $0)] }
+            try expectClones(actual, context.dataTable(), columns: ["pass", "instances"])
+        }
+        try registry.define("the JSON report's clones are:") { world, context in
+            try expectClones(
+                ReportedClones.inJSON(of: world.requireScan()),
+                context.dataTable(),
+                columns: ["pass", "instances"]
+            )
+        }
+        try registry.define("the SARIF report's clones are:") { world, context in
+            try expectClones(
+                ReportedClones.inSARIF(of: world.requireScan()),
+                context.dataTable(),
+                columns: ["rule", "instances"]
+            )
+        }
+    }
+
     private static func defineBaselines(in registry: inout Registry) throws {
         try registry.define("the project's clones are recorded as the baseline") { world, _ in
             try world.scan()
@@ -147,6 +188,27 @@ enum CloneSteps {
             throw StepFailure("Expected a whole number, not \"\(value.text)\".")
         }
         return number
+    }
+
+    /// The rows under the header of `table`, whose columns have to be `columns`,
+    /// are the clones in `actual`.
+    private static func expectClones(_ actual: [[String]], _ table: DataTable, columns: [String]) throws {
+        try expect(
+            table.header == columns,
+            "The table's columns are \(columns.joined(separator: ", ")), in that order, "
+                + "not \((table.header ?? []).joined(separator: ", "))."
+        )
+        try expectEqual(rows: actual, Array(table.rows.dropFirst()), what: "The clones reported", header: columns)
+    }
+
+    private static func group(for kind: CrossProjectKind) -> String {
+        switch kind {
+        case .hoistCandidate:
+            return "hoist candidate"
+
+        case .duplicatedFromShared:
+            return "duplicated from shared"
+        }
     }
 
     private static func yesOrNo(_ text: String) throws -> Bool {

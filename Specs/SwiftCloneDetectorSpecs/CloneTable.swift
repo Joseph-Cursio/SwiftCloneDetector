@@ -29,7 +29,11 @@ enum CloneTable {
     /// in the order of their paths and lines. The order a run finds files in is
     /// the file system's.
     static func instances(of cloneClass: CloneClass) -> String {
-        cloneClass.instances
+        places(cloneClass.instances)
+    }
+
+    static func places(_ instances: [CloneInstance]) -> String {
+        instances
             .sorted { ($0.path, $0.startLine, $0.startColumn) < ($1.path, $1.startLine, $1.startColumn) }
             .map { "\($0.path):\($0.startLine)-\($0.endLine)" }
             .joined(separator: separator)

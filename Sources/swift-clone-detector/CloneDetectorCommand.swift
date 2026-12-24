@@ -200,6 +200,15 @@ struct CloneDetectorCommand: ParsableCommand {
         return selected
     }
 
+    /// The files and folders this run reads: the current directory if no path is
+    /// given, and the shared projects too under `--cross-project`.
+    var scanPaths: [String] {
+        if crossProject {
+            return paths + sharedPaths
+        }
+        return paths.isEmpty ? ["."] : paths
+    }
+
     /// Whether the whole report is near-miss, which is only true when that is the
     /// single pass. A mixed report labels each class instead.
     var reportsNearMiss: Bool {

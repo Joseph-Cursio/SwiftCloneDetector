@@ -24,7 +24,7 @@ struct CloneStepsTests {
     }
 
     /// Two files that hold one clone, at lines 1 to 4 of both.
-    private static let twoCopies = ["A.swift", "B.swift"]
+    static let twoCopies = ["A.swift", "B.swift"]
         .map { path in
             """
             Given the Swift file "\(path)":
@@ -207,7 +207,7 @@ struct CloneStepsTests {
         .deletingLastPathComponent()
         .appendingPathComponent("STEPS.md")
 
-    @Test("the last step fails, and says why", arguments: falseClaims + misuses)
+    @Test("the last step fails, and says why", arguments: falseClaims + misuses + reportCases)
     func theLastStepFails(_ glue: Case) async throws {
         let source = "Feature: F\nScenario: S\n" + glue.steps
         let pickle = try #require(PickleCompiler.compile(GherkinParser.parse(source, uri: "glue.feature")).first)

@@ -4,8 +4,8 @@ Feature: Type-1 matches exact copies, and Type-2 renamed ones too
   differ, if they are renamed consistently.
 
   Every scenario uses the default thresholds: a clone is at least 20 syntax nodes, over at least 2 lines. A clone is
-  written as the files and lines its copies are at. What is compared is one declaration, statement or closure at a time:
-  a run of statements that is only part of a body is for --sequence.
+  written as the files and lines its copies are at. What is compared is one declaration, statement, closure or switch
+  case at a time: a run of statements that is only part of a body is for --sequence.
 
   Rule: Spacing and comments never matter
 

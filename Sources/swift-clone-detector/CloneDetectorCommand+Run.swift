@@ -16,7 +16,6 @@ extension CloneDetectorCommand {
             return
         }
 
-        let scanPaths = paths.isEmpty ? ["."] : paths
         let discovered = loadSwiftFiles(paths: scanPaths, excluding: excludePatterns)
         let sources = scannable(discovered)
         guard !sources.isEmpty else {
@@ -53,7 +52,7 @@ extension CloneDetectorCommand {
                 + "(pass consumer paths and optionally --shared)")
         }
 
-        let discovered = loadSwiftFiles(paths: paths + sharedPaths, excluding: excludePatterns)
+        let discovered = loadSwiftFiles(paths: scanPaths, excluding: excludePatterns)
         let sources = scannable(discovered)
         guard !sources.isEmpty else {
             throw ValidationError("no .swift files found")
