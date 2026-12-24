@@ -2,7 +2,7 @@
 
 What swift-clone-detector reports, written as Gherkin scenarios that run as tests, so the documentation can't quietly become wrong. Most scenarios give some Swift files and say exactly which are scanned, or which clones are reported. The others check one rule by itself, such as whether a glob matches a path.
 
-**Status: executed by `swift test`.** Every scenario is a test case of the `SwiftCloneDetectorSpecs` target, and CI's "Build and test" job runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
+**Status: executed by `swift test`.** Every scenario is a test case of the `SwiftCloneDetectorSpecs` target, and CI's "Build and test" job, which is started by hand, runs them with the unit tests. A file that doesn't parse fails the run, naming its file and line, rather than being left out.
 
 ## Running them
 

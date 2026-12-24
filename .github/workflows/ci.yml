@@ -1,9 +1,13 @@
 name: CI
 
+# Runs only when started by hand: from the Actions tab, or with
+#   gh workflow run CI --ref <branch>
+# The jobs need macOS runners, which can keep a change waiting for over an hour.
+# So a change is checked locally before it is merged, with what the jobs run:
+#   swift build --build-tests && swift test
+#   swiftlint lint --strict
+#   RUNS=10 Scripts/check-reproducibility.sh Sources
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:
