@@ -127,6 +127,8 @@ Feature: --cross-project reports the clones that span two projects or more
 
   Rule: A file belongs to the project with the longest path that leads to it
 
+    A symbolic link to a file counts only if no project holds the file itself.
+
     # The checkout is in the app's folder, but is a project of its own once it is named.
     Scenario: A library checked out under the app that uses it
       Given the Swift file "App/Cart.swift":
@@ -192,8 +194,6 @@ Feature: --cross-project reports the clones that span two projects or more
         | group           | projects   | instances                                          |
         | hoist candidate | App + App2 | App/CoreData/Store.swift:1-4, App2/Store.swift:1-4 |
 
-    # Fee.swift is under both paths, so it is read twice and listed twice. See discovery/paths.feature.
-    @wip
     Scenario: A library in a folder of the app that is scanned with it
       Given the Swift file "App/Cart.swift":
         """swift
@@ -214,10 +214,7 @@ Feature: --cross-project reports the clones that span two projects or more
         | group                  | projects      | instances                                     |
         | duplicated from shared | App + Library | App/Cart.swift:1-4, App/Library/Fee.swift:1-4 |
 
-    # A path that starts with . isn't matched with one that doesn't, so ./Library/Fee.swift counts as the app's, and it
-    # is listed beside Library/Fee.swift, which is the same file.
-    @wip
-    Scenario: The app is the current folder
+    Scenario Outline: The app is the current folder
       Given the Swift file "Cart.swift":
         """swift
         func fee(for price: Int) -> Int {
@@ -232,10 +229,31 @@ Feature: --cross-project reports the clones that span two projects or more
             return log(base, price)
         }
         """
-      When the command "swift-clone-detector --cross-project . --shared Library" is run
+      When the command "swift-clone-detector --cross-project <paths>" is run
       Then the cross-project clones reported are:
-        | group                  | projects    | instances                                |
-        | duplicated from shared | . + Library | ./Cart.swift:1-4, Library/Fee.swift:1-4 |
+        | group                  | projects    | instances                                 |
+        | duplicated from shared | . + Library | ./Cart.swift:1-4, <library>/Fee.swift:1-4 |
+
+      Examples:
+        | paths                | library   |
+        | . --shared Library   | Library   |
+        | . --shared ./Library | ./Library |
+
+    # Fee.swift is under both paths, but it is one file, and the library's.
+    Scenario: The library's own code is no copy of itself
+      Given the Swift file "Cart.swift":
+        """swift
+        struct Cart {}
+        """
+      And the Swift file "Library/Fee.swift":
+        """swift
+        func fee(for price: Int) -> Int {
+            let base = price * 2
+            return log(base, price)
+        }
+        """
+      When the command "swift-clone-detector --cross-project . --shared Library" is run
+      Then no clones are reported
 
   Rule: Projects are told apart by their paths, not by their names
 

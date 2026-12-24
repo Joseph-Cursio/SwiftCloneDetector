@@ -61,35 +61,50 @@ func isExcluded(_ path: String, patterns: [String]) -> Bool {
     }
 }
 
+/// The Swift files `paths` lead to, each once however many of them lead to it, in the
+/// order they are first found. A file whose every name a glob in `patterns` matches is
+/// left out.
 func loadSwiftFiles(paths: [String], excluding patterns: [String]) -> [SourceInput] {
-    let fileManager = FileManager.default
-    var swiftFilePaths: [String] = []
-
-    for path in paths {
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else { continue }
-
-        if isDirectory.boolValue {
-            let enumerator = fileManager.enumerator(atPath: path)
-            while let item = enumerator?.nextObject() as? String {
-                guard item.hasSuffix(".swift") else { continue }
-                if isInBuildArtifact(item) { continue }
-                let separator = path.hasSuffix("/") ? "" : "/"
-                let fullPath = path + separator + item
-                if isExcluded(fullPath, patterns: patterns) { continue }
-                swiftFilePaths.append(fullPath)
+    var files: [String] = []
+    var routes: [String: FileRoute] = [:]
+    for (pathIndex, path) in paths.enumerated() {
+        for route in swiftFiles(at: path, pathIndex: pathIndex) where !isExcluded(route.name, patterns: patterns) {
+            guard let known = routes[route.file] else {
+                files.append(route.file)
+                routes[route.file] = route
+                continue
             }
-        } else if path.hasSuffix(".swift"), !isExcluded(path, patterns: patterns) {
-            swiftFilePaths.append(path)
+            if route.isBetter(than: known) {
+                routes[route.file] = route
+            }
         }
     }
 
-    return swiftFilePaths.compactMap { path in
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+    return files.compactMap { routes[$0]?.name }.compactMap { name in
+        guard let text = try? String(contentsOfFile: name, encoding: .utf8) else {
             return nil
         }
-        return SourceInput(path: path, text: text)
+        return SourceInput(path: name, text: text)
     }
+}
+
+/// The routes to the Swift files in the folder `path`, or to `path` if it is one.
+private func swiftFiles(at path: String, pathIndex: Int) -> [FileRoute] {
+    let fileManager = FileManager.default
+    var isDirectory: ObjCBool = false
+    guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else {
+        return []
+    }
+    guard isDirectory.boolValue else {
+        return path.hasSuffix(".swift") ? [FileRoute(path: path, item: nil, pathIndex: pathIndex)] : []
+    }
+    let routes = fileManager.enumerator(atPath: path)?.compactMap { element -> FileRoute? in
+        guard let item = element as? String, item.hasSuffix(".swift"), !isInBuildArtifact(item) else {
+            return nil
+        }
+        return FileRoute(path: path, item: item, pathIndex: pathIndex)
+    }
+    return routes ?? []
 }
 
 /// Say how many machine-written files were left unscanned, and how to include them.

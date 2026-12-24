@@ -101,8 +101,6 @@ Feature: The paths on the command line are the files to scan, and the folders to
       Then the clones reported are:
         | Sources/Cart.swift:1-4, Tests/CartTests.swift:1-4 |
 
-    # The file is read once for each path that leads to it, so it is reported as a clone of itself.
-    @wip
     Scenario Outline: A file that two paths lead to is scanned once
       When the command "swift-clone-detector <paths>" is run
       Then no clones are reported
@@ -115,11 +113,29 @@ Feature: The paths on the command line are the files to scan, and the folders to
         | Sources Sources/Cart.swift            |
         | Sources/Cart.swift Sources/Cart.swift |
 
-    # As above, though the report gives the file two names. Which of them to keep is left open here.
-    @wip
-    Scenario: A file is the same one however its path is written
-      When the command "swift-clone-detector Sources ./Sources" is run
+    Scenario Outline: A file is the same one however its path is written, and is named by the first
+      When the command "swift-clone-detector <paths>" is run
       Then no clones are reported
+      And the files scanned are:
+        | <file> |
+
+      Examples:
+        | paths                                   | file                 |
+        | Sources ./Sources                       | Sources/Cart.swift   |
+        | ./Sources Sources                       | ./Sources/Cart.swift |
+        | Sources/Cart.swift ./Sources/Cart.swift | Sources/Cart.swift   |
+
+    # This is also how --cross-project gives the file to a project. See cross-project/projects.feature.
+    Scenario Outline: Of a folder and one inside it, the inner one names the file, whichever is given first
+      When the command "swift-clone-detector <paths>" is run
+      Then the files scanned are:
+        | ./Tests/CartTests.swift |
+        | Sources/Cart.swift      |
+
+      Examples:
+        | paths     |
+        | . Sources |
+        | Sources . |
 
   Rule: What can't be read is left out, and the report doesn't say so
 
