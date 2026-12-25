@@ -26,8 +26,8 @@ enum CloneTable {
     private static let separator = ", "
 
     /// `A.swift:1-7, B.swift:1-7`: each place's file, first line and last line,
-    /// in the order of their paths and lines. The order a run finds files in is
-    /// the file system's.
+    /// in the order of their paths and lines. A near-miss clone has its largest
+    /// copy first.
     static func instances(of cloneClass: CloneClass) -> String {
         places(cloneClass.instances)
     }

@@ -96,7 +96,7 @@ jobs:
 
       # The property the unit tests structurally cannot reach: Swift reseeds
       # dictionary hashing per process, so an order dependency is invisible
-      # within one test run and only shows when the binary runs again. Both
-      # reproducibility bugs this repo has had were that shape.
+      # within one test run and only shows when the binary runs again. Each
+      # run gets the files in another order too.
       - name: Repeated runs must agree
         run: RUNS=10 Scripts/check-reproducibility.sh Sources

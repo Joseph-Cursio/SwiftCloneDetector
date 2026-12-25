@@ -7,13 +7,18 @@
 //  so it runs across all cores before the serial matching stage. The collect and
 //  match stages stay serial, so results are unchanged.
 //
+//  This is also where the files are put in order. Which of two overlapping
+//  clones of one size is reported, and which copies a clone is made of, goes by
+//  where the files come among the others. That must not depend on the order the
+//  caller has them in, as a file system lists a folder in any order.
+//
 
 import Dispatch
 import SwiftParser
 import SwiftSyntax
 
-/// A parsed file: its index in the input, its syntax tree, and a location
-/// converter built from that tree.
+/// A parsed file: its index among the others, its path, its syntax tree, and a
+/// location converter built from that tree.
 ///
 /// `@unchecked Sendable` is sound here: a parsed SwiftSyntax tree is immutable,
 /// each file is parsed independently into its own arena, and the concurrent
@@ -21,13 +26,16 @@ import SwiftSyntax
 /// so no tree is ever mutated or read across threads at the same time.
 struct ParsedSource: @unchecked Sendable {
     let index: Int
+    let path: String
     let tree: SourceFileSyntax
     let converter: SourceLocationConverter
 }
 
-/// Parse every source concurrently, returning the results in input order.
+/// Parse every source concurrently, returning the results in the order of their paths,
+/// whichever order `sources` is in.
 func parseSources(_ sources: [SourceInput]) -> [ParsedSource] {
-    let count = sources.count
+    let ordered = sources.sorted(by: SourceInput.areInPathOrder)
+    let count = ordered.count
     guard count > 0 else {
         return []
     }
@@ -42,11 +50,11 @@ func parseSources(_ sources: [SourceInput]) -> [ParsedSource] {
     }
 
     DispatchQueue.concurrentPerform(iterations: count) { index in
-        let source = sources[index]
+        let source = ordered[index]
         let tree = Parser.parse(source: source.text)
         let converter = SourceLocationConverter(fileName: source.path, tree: tree)
         // Each iteration writes a distinct index, so the writes never race.
-        storage[index] = ParsedSource(index: index, tree: tree, converter: converter)
+        storage[index] = ParsedSource(index: index, path: source.path, tree: tree, converter: converter)
     }
 
     return (0..<count).compactMap { storage[$0] }

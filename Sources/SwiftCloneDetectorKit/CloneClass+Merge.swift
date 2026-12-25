@@ -36,9 +36,8 @@
 // hazard `CloneOrder` settles inside a pass, restated over the public type this
 // step works on, which carries paths and line numbers rather than byte offsets.
 //
-// It is a total order for the same reason: a pass partitions its fragments, so
-// two classes from one pass cannot share an earliest instance, and two from
-// different passes are already separated by specificity.
+// Two classes that share all of that are from one pass, which has put them in
+// order. So the last key is the place a class has among those given.
 private struct MergeOrder: Comparable {
     /// Position of one instance in source order, the ascending tie-break.
     struct Position: Comparable {
@@ -65,11 +64,13 @@ private struct MergeOrder: Comparable {
     let mass: Int
     let specificity: Int
     let earliest: Position?
+    let place: Int
 
-    init(_ cloneClass: CloneClass) {
+    init(_ cloneClass: CloneClass, place: Int) {
         mass = cloneClass.mass
         specificity = cloneClass.pass.specificity
         earliest = cloneClass.instances.map(Position.init).min()
+        self.place = place
     }
 
     static func < (lhs: Self, rhs: Self) -> Bool {
@@ -86,7 +87,10 @@ private struct MergeOrder: Comparable {
         guard let rhsEarliest = rhs.earliest else {
             return true
         }
-        return lhsEarliest < rhsEarliest
+        if lhsEarliest != rhsEarliest {
+            return lhsEarliest < rhsEarliest
+        }
+        return lhs.place < rhs.place
     }
 }
 
@@ -95,7 +99,8 @@ public extension CloneClass {
     /// class whose every instance already sits inside a larger reported one.
     static func merged(_ classes: [CloneClass]) -> [CloneClass] {
         let ordered = classes
-            .map { (order: MergeOrder($0), cloneClass: $0) }
+            .enumerated()
+            .map { (order: MergeOrder($1, place: $0), cloneClass: $1) }
             .sorted { $0.order < $1.order }
             .map(\.cloneClass)
 

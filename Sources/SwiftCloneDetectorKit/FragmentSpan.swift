@@ -18,7 +18,7 @@ import SwiftSyntax
 /// `CloneFinder.Fragment` (hash), `NearMissFinder.Fragment` (characteristic
 /// vector), and `SequenceCloneFinder.Item` (per-item blind hash).
 struct FragmentSpan {
-    /// Index of the source this fragment came from, into the pass's input array.
+    /// Index of the source this fragment came from, among the parsed ones.
     let fileIndex: Int
     /// The syntax node the fragment is anchored to.
     let node: Syntax
@@ -49,12 +49,12 @@ struct FragmentSpan {
     }
 
     /// Resolve this span to a reportable clone instance, converting byte offsets
-    /// to line/column via the converter built for its file.
-    func cloneInstance(path: String, converter: SourceLocationConverter) -> CloneInstance {
-        let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        let end = converter.location(for: node.endPositionBeforeTrailingTrivia)
+    /// to line/column via the converter built for its file, `source`.
+    func cloneInstance(in source: ParsedSource) -> CloneInstance {
+        let start = source.converter.location(for: node.positionAfterSkippingLeadingTrivia)
+        let end = source.converter.location(for: node.endPositionBeforeTrailingTrivia)
         return CloneInstance(
-            path: path,
+            path: source.path,
             startLine: start.line,
             startColumn: start.column,
             endLine: end.line,

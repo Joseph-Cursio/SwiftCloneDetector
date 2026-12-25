@@ -18,11 +18,11 @@ struct SequenceRun {
     /// How many lines it covers, from its first item's start to its last item's end.
     /// Several short statements can share a line, so a minimum number of items does
     /// not imply a line span the way it looks like it should.
-    func lineCount(in converters: [SourceLocationConverter]) -> Int {
+    func lineCount(in parsed: [ParsedSource]) -> Int {
         lineSpan(
             from: startNode.positionAfterSkippingLeadingTrivia,
             to: endNode.endPositionBeforeTrailingTrivia,
-            in: converters[range.fileIndex]
+            in: parsed[range.fileIndex].converter
         )
     }
 }
