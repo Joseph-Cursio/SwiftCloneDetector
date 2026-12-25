@@ -23,33 +23,21 @@ extension SequenceCloneFinder {
         return (position.index..<(position.index + length)).allSatisfy { items[$0].isImport }
     }
 
-    /// Split runs of one shape into groups whose every pair shares enough naming.
+    /// Split runs of one shape, given by the identifiers in each, into groups whose every
+    /// pair shares enough naming. A group is the indices of its runs.
     ///
-    /// Greedy, in position order, which is the order the group arrives in: each
-    /// run joins the first group it overlaps every member of, or starts its own.
-    /// A group left with one run is dropped — it is not a copy of anything here.
-    func namingGroups(
-        _ positions: [Position],
-        _ length: Int,
-        lists: [[Item]],
-        naming: IdentifierWeights
-    ) -> [[Position]] {
+    /// Greedy, in the order the runs arrive in: each run joins the first group it overlaps
+    /// every member of, or starts its own. A group left with one run is dropped — it is not
+    /// a copy of anything here.
+    func namingGroups(_ identifiers: [[Int]], naming: SequenceNaming) -> [[Int]] {
         guard minIdentifierOverlap > 0 else {
-            return [positions]
-        }
-        let identifiers = positions.map { position in
-            var seen: Set<String> = []
-            for offset in 0..<length {
-                collectIdentifiers(in: lists[position.listId][position.index + offset].span.node, into: &seen)
-            }
-            return seen
+            return [Array(identifiers.indices)]
         }
         var groups: [[Int]] = []
-        for index in positions.indices {
+        for index in identifiers.indices {
             let home = groups.firstIndex { members in
                 members.allSatisfy { member in
-                    identifierOverlap(identifiers[member], identifiers[index], weights: naming)
-                        >= minIdentifierOverlap
+                    naming.overlap(identifiers[member], identifiers[index]) >= minIdentifierOverlap
                 }
             }
             if let home {
@@ -58,8 +46,6 @@ extension SequenceCloneFinder {
                 groups.append([index])
             }
         }
-        return groups
-            .filter { $0.count >= Self.minimumInstances }
-            .map { members in members.map { positions[$0] } }
+        return groups.filter { $0.count >= Self.minimumInstances }
     }
 }

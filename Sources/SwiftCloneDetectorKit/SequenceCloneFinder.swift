@@ -5,9 +5,10 @@
 //  Sequence-clone detection: a duplicated *run* of consecutive sibling
 //  statements (or members) that isn't a single subtree, so the subtree-anchored
 //  CloneFinder misses it. Each statement/member list becomes a sequence of
-//  per-item structural hashes; matching runs are found by recursively grouping
-//  item positions by hash and keeping each maximal (left- and right-maximal)
-//  run, then confirmed with a consistent-renaming signature like CloneFinder.
+//  per-item structural hashes. Matching runs are grown one item at a time, for
+//  as long as the structure and one renaming hold, and the longest that pass the
+//  filters are kept. Each is confirmed with a consistent-renaming signature like
+//  CloneFinder's.
 //
 //  Reported as Type-1/2: a sequence clone is an exact/renamed duplication; only
 //  the *shape* it spans (a run, not a subtree) differs.
@@ -19,34 +20,8 @@ import SwiftSyntax
 /// that span a sub-list of a `CodeBlockItemList`/`MemberBlockItemList` rather
 /// than a single subtree.
 public struct SequenceCloneFinder {
-    // One element of a statement/member list: where it is, plus the blind hash
-    // that matches it against the same position in another list.
-    struct Item {
-        let span: FragmentSpan
-        let blindHash: UInt64
-        /// Whether this item is an `import` declaration. A run of them matches
-        /// every other file's imports and is never duplication anyone removes.
-        let isImport: Bool
-    }
-
-    // A start position into a list's item array.
-    struct Position {
-        let listId: Int
-        let index: Int
-    }
-
-    // One occurrence of a matched run, before location conversion. A run spans a
-    // list of siblings, so it is bounded by two nodes rather than anchored to one.
-    private struct RunInstance {
-        let range: SourceRange
-        let startNode: Syntax
-        let endNode: Syntax
-    }
-
-    private struct RunClass {
-        let mass: Int
-        let instances: [RunInstance]
-    }
+    typealias Item = SequenceItem
+    typealias Position = SequencePosition
 
     // A clone class needs at least this many matching instances.
     static let minimumInstances = 2
@@ -112,10 +87,11 @@ public struct SequenceCloneFinder {
             collectLists(Syntax(source.tree), fileIndex: source.index, into: &lists)
         }
 
-        let naming = minIdentifierOverlap > 0
+        let weights = minIdentifierOverlap > 0
             ? IdentifierWeights.rarity(over: parsed.map { Syntax($0.tree) })
             : .uniform
-        let runClasses = detectRuns(in: lists, naming: naming)
+        let naming = SequenceNaming(lists: lists, weights: weights)
+        let runClasses = detectRuns(in: lists, naming: naming, converters: converters)
         return subsume(runClasses, sources: sources, converters: converters)
     }
 
@@ -123,14 +99,7 @@ public struct SequenceCloneFinder {
 
     private func collectLists(_ node: Syntax, fileIndex: Int, into lists: inout [[Item]]) {
         if node.kind == .codeBlockItemList || node.kind == .memberBlockItemList {
-            let items = node.children(viewMode: .sourceAccurate).map { child -> Item in
-                let digest = Structure.hash(of: child, normalization: normalization)
-                return Item(
-                    span: FragmentSpan(fileIndex: fileIndex, node: child, mass: digest.mass),
-                    blindHash: digest.hash,
-                    isImport: Self.isImportDeclaration(child)
-                )
-            }
+            let items = items(of: node, fileIndex: fileIndex)
             if items.count >= minItems {
                 lists.append(items)
             }
@@ -142,92 +111,81 @@ public struct SequenceCloneFinder {
 
     // MARK: - Run detection
 
-    private func detectRuns(in lists: [[Item]], naming: IdentifierWeights) -> [RunClass] {
-        var firstItemBuckets: [UInt64: [Position]] = [:]
-        for (listId, items) in lists.enumerated() {
-            for index in items.indices {
-                firstItemBuckets[items[index].blindHash, default: []].append(Position(listId: listId, index: index))
+    private func detectRuns(
+        in lists: [[Item]],
+        naming: SequenceNaming,
+        converters: [SourceLocationConverter]
+    ) -> [SequenceRunClass] {
+        let starts = lists.indices.flatMap { listId in
+            lists[listId].indices.map { Position(listId: listId, index: $0) }
+        }
+        var found = FoundRuns()
+        for group in groups(of: starts, byItemAt: 0, lists: lists) {
+            extend(group, length: 1, lists: lists, into: &found) { positions, length in
+                emit(positions, length: length, lists: lists, naming: naming).filter { runClass in
+                    runClass.runs.allSatisfy { $0.lineCount(in: converters) >= minLines }
+                }
             }
         }
-
-        var runClasses: [RunClass] = []
-        for bucket in firstItemBuckets.values where bucket.count >= Self.minimumInstances {
-            extend(bucket, length: 1, lists: lists, naming: naming, into: &runClasses)
-        }
-        return runClasses
+        return found.classes
     }
 
-    // Grow a set of positions that already share `length` items, recursing into
-    // each sub-group that can extend, and emitting this group when it is the
-    // maximal run shared by all its members.
+    // Grow a set of positions that already match over `length` items, recursing into
+    // each sub-group that matches over one more. Then add what `classes` makes of this
+    // group, unless the longer runs found already hold all of it.
+    //
+    // Longest first, and every length gets its turn, because a longer run can match
+    // and still not be reported: it may share too few names, or overlap itself. The
+    // copy inside it is then still to be found.
     private func extend(
         _ positions: [Position],
         length: Int,
         lists: [[Item]],
-        naming: IdentifierWeights,
-        into runClasses: inout [RunClass]
+        into found: inout FoundRuns,
+        classes: ([Position], Int) -> [SequenceRunClass]
     ) {
-        var groups: [UInt64: [Position]] = [:]
-        var atEndCount = 0
-        for position in positions {
-            let nextIndex = position.index + length
-            if nextIndex < lists[position.listId].count {
-                groups[lists[position.listId][nextIndex].blindHash, default: []].append(position)
-            } else {
-                atEndCount += 1
-            }
-        }
-
-        for group in groups.values where group.count >= Self.minimumInstances {
-            extend(group, length: length + 1, lists: lists, naming: naming, into: &runClasses)
-        }
-
-        // Right-maximal unless every member extends, together, into one group.
-        let extendsUniformly = atEndCount == 0 && groups.count == 1
-            && groups.values.first?.count == positions.count
-        guard length >= minItems, !extendsUniformly, isLeftMaximal(positions, lists: lists) else {
+        // Runs that all overlap can't be told apart as copies, nor can longer ones.
+        guard let first = positions.first, let last = positions.last,
+              first.listId != last.listId || last.index - first.index >= length else {
             return
         }
-        runClasses.append(contentsOf: emit(positions, length: length, lists: lists, naming: naming))
-    }
-
-    // A group is left-maximal unless every member shares the same preceding
-    // item — in which case the run starting one item earlier already covers it.
-    func isLeftMaximal(_ positions: [Position], lists: [[Item]]) -> Bool {
-        guard positions.allSatisfy({ $0.index > 0 }) else {
-            return true
+        for group in groups(of: positions, byItemAt: length, lists: lists) {
+            extend(group, length: length + 1, lists: lists, into: &found, classes: classes)
         }
-        let previous = Set(positions.map { lists[$0.listId][$0.index - 1].blindHash })
-        return previous.count > 1
+        guard length >= minItems, !found.hold(positions, length: length) else {
+            return
+        }
+        for runClass in classes(positions, length) {
+            found.add(runClass, lists: lists)
+        }
     }
 
-    // Confirm a group with consistent-renaming signatures (so Type-2 reuse must
-    // match across the whole run), then apply the mass/identifier floors, split
-    // it by shared naming, and drop self-overlapping instances.
+    // Apply the size and identifier floors to a group of matching runs, split it by
+    // shared naming, and drop self-overlapping runs. What is left is confirmed with full
+    // signatures, as a hash can be the same by chance. That comes last because it costs
+    // the most, and most groups don't get that far.
     private func emit(
         _ positions: [Position],
         length: Int,
         lists: [[Item]],
-        naming: IdentifierWeights
-    ) -> [RunClass] {
-        var bySignature: [String: [Position]] = [:]
-        for position in positions {
-            bySignature[runSignature(position, length, lists: lists), default: []].append(position)
+        naming: SequenceNaming
+    ) -> [SequenceRunClass] {
+        let mass = runMass(positions[0], length, lists: lists)
+        guard mass >= minMass, !isAllImports(positions[0], length, lists: lists) else {
+            return []
+        }
+        let identifiers = positions.map { naming.identifiers(at: $0, length: length) }
+        guard identifiers[0].count >= minDistinctIdentifiers else {
+            return []
         }
 
-        var classes: [RunClass] = []
-        for group in bySignature.values where group.count >= Self.minimumInstances {
-            if isAllImports(group[0], length, lists: lists) { continue }
-            let mass = runMass(group[0], length, lists: lists)
-            guard mass >= minMass else { continue }
-            if minDistinctIdentifiers > 0,
-               runDistinctIdentifiers(group[0], length, lists: lists) < minDistinctIdentifiers {
-                continue
-            }
-            for named in namingGroups(group, length, lists: lists, naming: naming) {
-                let instances = nonOverlappingInstances(named, length, lists: lists)
-                guard instances.count >= Self.minimumInstances else { continue }
-                classes.append(RunClass(mass: mass, instances: instances))
+        var classes: [SequenceRunClass] = []
+        for group in namingGroups(identifiers, naming: naming) {
+            let runs = nonOverlappingRuns(group.map { positions[$0] }, length, lists: lists)
+            guard runs.count >= Self.minimumInstances else { continue }
+            let confirmed = Dictionary(grouping: runs) { runSignature($0.position, length, lists: lists) }
+            for copies in confirmed.values where copies.count >= Self.minimumInstances {
+                classes.append(SequenceRunClass(mass: mass, length: length, runs: copies))
             }
         }
         return classes
@@ -257,20 +215,13 @@ public struct SequenceCloneFinder {
         return parts.joined(separator: " ")
     }
 
-    private func runDistinctIdentifiers(_ position: Position, _ length: Int, lists: [[Item]]) -> Int {
-        var seen: Set<String> = []
-        for offset in 0..<length {
-            collectIdentifiers(in: lists[position.listId][position.index + offset].span.node, into: &seen)
-        }
-        return seen.count
-    }
-
-    private func nonOverlappingInstances(_ positions: [Position], _ length: Int, lists: [[Item]]) -> [RunInstance] {
+    private func nonOverlappingRuns(_ positions: [Position], _ length: Int, lists: [[Item]]) -> [SequenceRun] {
         let sorted = positions
-            .map { position -> RunInstance in
+            .map { position -> SequenceRun in
                 let start = lists[position.listId][position.index]
                 let end = lists[position.listId][position.index + length - 1]
-                return RunInstance(
+                return SequenceRun(
+                    position: position,
                     range: SourceRange(
                         fileIndex: start.span.fileIndex,
                         startOffset: start.span.startOffset,
@@ -282,7 +233,7 @@ public struct SequenceCloneFinder {
             }
             .sorted { $0.range < $1.range }
 
-        var kept: [RunInstance] = []
+        var kept: [SequenceRun] = []
         var lastEnd: [Int: Int] = [:]
         for instance in sorted {
             if let end = lastEnd[instance.range.fileIndex], instance.range.startOffset < end { continue }
@@ -295,14 +246,14 @@ public struct SequenceCloneFinder {
     // MARK: - Subsumption
 
     private func subsume(
-        _ runClasses: [RunClass],
+        _ runClasses: [SequenceRunClass],
         sources: [SourceInput],
         converters: [SourceLocationConverter]
     ) -> [CloneClass] {
         // Largest runs first, ties broken by position so the run is reproducible.
         let ordered = runClasses
-            .map { runClass -> (order: CloneOrder, runClass: RunClass) in
-                (CloneOrder(mass: runClass.mass, ranges: runClass.instances.map(\.range)), runClass)
+            .map { runClass -> (order: CloneOrder, runClass: SequenceRunClass) in
+                (CloneOrder(mass: runClass.mass, ranges: runClass.runs.map(\.range)), runClass)
             }
             .sorted { $0.order < $1.order }
             .map(\.runClass)
@@ -310,24 +261,12 @@ public struct SequenceCloneFinder {
         var result: [CloneClass] = []
 
         for runClass in ordered {
-            if runClass.instances.allSatisfy({ claimed.covers($0.range) }) { continue }
-            // A run's span is its first item's start to its last item's end.
-            // Several short statements can share a line, so `minItems` does not
-            // imply a line span the way it looks like it should.
-            let spansEnough = runClass.instances.allSatisfy { instance in
-                lineSpan(
-                    from: instance.startNode.positionAfterSkippingLeadingTrivia,
-                    to: instance.endNode.endPositionBeforeTrailingTrivia,
-                    in: converters[instance.range.fileIndex]
-                ) >= minLines
-            }
-            if !spansEnough { continue }
-
-            for instance in runClass.instances {
+            if runClass.runs.allSatisfy({ claimed.covers($0.range) }) { continue }
+            for instance in runClass.runs {
                 claimed.claim(instance.range)
             }
 
-            let instances = runClass.instances.map { instance -> CloneInstance in
+            let instances = runClass.runs.map { instance -> CloneInstance in
                 let converter = converters[instance.range.fileIndex]
                 let start = converter.location(for: instance.startNode.positionAfterSkippingLeadingTrivia)
                 let end = converter.location(for: instance.endNode.endPositionBeforeTrailingTrivia)

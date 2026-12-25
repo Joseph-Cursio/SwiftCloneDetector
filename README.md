@@ -132,24 +132,20 @@ swift run swift-clone-detector --sequence --min-mass 40 /path/to/Sources
 `--sequence` catches a copy-pasted **run of two or more consecutive statements or
 members** that the default pass misses because it spans a sub-list of a body, not a
 single subtree (e.g. four statements lifted out of one function into the middle of
-another). It hashes each statement, finds the maximal matching runs across every
-statement/member list, and confirms them with the same consistent-renaming check
-as the exact pass — so these are reported as Type-1/2 clones (a sequence clone is
-an exact/renamed duplication; only the *shape* it spans differs). `--min-mass`
-floors the run's total node count. A run of only `import` declarations is not
-reported; one that goes on past them is, imports included.
-
-Known gap: only the longest run of one shape is checked. When a copied run is next
-to a statement that has the same shape in both places but other names, the longer
-run is rejected and the copied one inside it is missed. `--sequence --type1` can
-still find a word-for-word copy.
+another). It hashes each statement and finds the longest runs, across every
+statement/member list, that match under one renaming, as in the exact pass — so
+these are reported as Type-1/2 clones (a sequence clone is an exact/renamed
+duplication; only the *shape* it spans differs). A run ends where the renaming
+does, so a statement next to a copy that only looks alike doesn't hide it.
+`--min-mass` floors the run's total node count. A run of only `import` declarations
+is not reported; one that goes on past them is, imports included.
 
 Runs must also share naming, as near-miss fragments must: a list of one repeated
 shape — enum cases, stored properties, `static let` constants — matches itself at
-every offset under renaming, though each item names something different. Runs
-whose identifiers overlap by less than `--min-identifier-overlap` are not
-reported as copies of each other. The subtree pass is not gated: matching renamed
-copies is what it is for.
+every offset under renaming, though each item names something different. Runs whose
+identifiers overlap by less than `--min-identifier-overlap` are not reported as
+copies of each other, but a shorter run inside them that shares enough is. The
+subtree pass is not gated: matching renamed copies is what it is for.
 
 `--min-mass` (default `20` syntax nodes) is the precision dial (higher = fewer,
 larger clones). `--min-lines` (default `2`, `1` = off) drops code that spans fewer

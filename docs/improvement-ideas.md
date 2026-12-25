@@ -68,15 +68,16 @@ is still serial; parallelizing it too would need the same care for the
 statements or members that spans a sub-list of a `CodeBlockItemList` /
 `MemberBlockItemList` rather than a single subtree — the most common real-world
 copy-paste shape the subtree pass misses. Each item is hashed; matching runs are
-found by recursively grouping item positions by hash and keeping each maximal
-(left- and right-maximal) run, then confirmed with the same consistent-renaming
-signature as `CloneFinder` (so Type-2 reuse must match across the whole run) and
-filtered for overlap/mass. Reported as Type-1/2. The shared hash/signature logic
-was extracted into `Structure` and reused by both finders.
+grown one item at a time, for as long as the hashes and one renaming match, and the
+longest that pass the filters (overlap, mass, shared naming) are kept, confirmed
+with the same consistent-renaming signature as `CloneFinder`. Reported as Type-1/2.
+The shared hash/signature logic was extracted into `Structure` and reused by both
+finders.
 
-Worst case is O(n²) within a hash bucket (same band as Type-3); typical input is
-near-linear. A future refinement could expose `--min-sequence-items` and use a
-suffix-array of statement hashes for guaranteed-linear maximal-repeat finding.
+Typical input is near-linear. The worst case is one long list whose items all have one
+shape, such as an enum of many hundreds of cases: every length of run is tried from
+every item, and time grows faster than the cube of its length. A future refinement
+could expose `--min-sequence-items` and use a suffix-array of statement hashes.
 
 ## Low / housekeeping
 
