@@ -22,7 +22,7 @@ struct CrossProjectAnalyzerTests {
         let instances = paths.map { path in
             CloneInstance(path: path, startLine: 1, startColumn: 1, endLine: 10, endColumn: 1)
         }
-        return CloneClass(mass: 40, instances: instances)
+        return CloneClass(mass: 40, instances: instances, codeHashes: paths.map { _ in 1 })
     }
 
     @Test("maps a file to its owning project by path prefix")

@@ -20,15 +20,20 @@ public struct CloneClass: Sendable {
     /// Which search found this. Meaningful when passes run together, where a
     /// report otherwise cannot say why one finding is exact and the next is 87%.
     public let pass: DetectionPass
+    /// A hash of the code of each copy, in ascending order. What things are named and the
+    /// values of numbers and strings don't change it. They are all the same but for a near-miss clone.
+    public let codeHashes: [UInt64]
 
     public init(
         mass: Int,
         instances: [CloneInstance],
+        codeHashes: [UInt64],
         similarity: Double? = nil,
         pass: DetectionPass = .subtree
     ) {
         self.mass = mass
         self.instances = instances
+        self.codeHashes = codeHashes.sorted()
         self.similarity = similarity
         self.pass = pass
     }

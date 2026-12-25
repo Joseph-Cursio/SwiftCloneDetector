@@ -41,8 +41,8 @@ struct CloneStepsTests {
 
     private static let recorded = """
     Given the baseline records the clone:
-      | instances                | mass | similarity |
-      | A.swift:1-5, B.swift:1-5 | 100  |            |
+      | instances                | mass | code | similarity |
+      | A.swift:1-5, B.swift:1-5 | 100  | sum  |            |
 
     """
 
@@ -90,19 +90,19 @@ struct CloneStepsTests {
             testDescription: "a known clone called new",
             steps: recorded + """
             Then the baseline knows these clones:
-              | instances                | mass | similarity | known |
-              | A.swift:1-5, B.swift:1-5 | 100  |            | no    |
+              | instances                | mass | code | similarity | known |
+              | A.swift:1-5, B.swift:1-5 | 100  | sum  |            | no    |
             """,
-            message: "+ | A.swift:1-5, B.swift:1-5 | 100  |            | yes   |"
+            message: "+ | A.swift:1-5, B.swift:1-5 | 100  | sum  |            | yes   |"
         ),
         Case(
             testDescription: "a new clone called known",
             steps: recorded + """
             Then the baseline knows these clones:
-              | instances                | mass | similarity | known |
-              | A.swift:1-5, B.swift:1-5 | 101  |            | yes   |
+              | instances                | mass | code | similarity | known |
+              | A.swift:1-5, B.swift:1-5 | 101  | sum  |            | yes   |
             """,
-            message: "+ | A.swift:1-5, B.swift:1-5 | 101  |            | no    |"
+            message: "+ | A.swift:1-5, B.swift:1-5 | 101  | sum  |            | no    |"
         ),
     ]
 
@@ -182,23 +182,30 @@ struct CloneStepsTests {
         Case(
             testDescription: "a clone table with a column missing",
             steps: "Given the baseline records the clone:\n  | instances | mass |\n  | A.swift:1-5 | 100 |",
-            message: "The table's columns are instances, mass, similarity"
+            message: "The table's columns are instances, mass, code, similarity"
         ),
         Case(
             testDescription: "a clone table with no clones",
-            steps: recorded + "Then the baseline knows these clones:\n  | instances | mass | similarity | known |",
+            steps: recorded + "Then the baseline knows these clones:\n"
+                + "  | instances | mass | code | similarity | known |",
             message: "no clones, only a header"
         ),
         Case(
             testDescription: "a similarity written as a percentage",
-            steps: "Given the baseline records the clone:\n  | instances | mass | similarity |\n"
-                + "  | A.swift:1-5, B.swift:1-5 | 100 | 87% |",
+            steps: "Given the baseline records the clone:\n  | instances | mass | code | similarity |\n"
+                + "  | A.swift:1-5, B.swift:1-5 | 100 | sum | 87% |",
             message: "between 0 and 1"
         ),
         Case(
+            testDescription: "code for some of the copies",
+            steps: "Given the baseline records the clone:\n  | instances | mass | code | similarity |\n"
+                + "  | A.swift:1-5, B.swift:1-5, C.swift:1-5 | 100 | sum, product | 0.9 |",
+            message: "one name, or one for each copy"
+        ),
+        Case(
             testDescription: "a place with no lines",
-            steps: "Given the baseline records the clone:\n  | instances | mass | similarity |\n"
-                + "  | A.swift, B.swift | 100 | |",
+            steps: "Given the baseline records the clone:\n  | instances | mass | code | similarity |\n"
+                + "  | A.swift, B.swift | 100 | sum | |",
             message: "is written \"A.swift:1-7\", not \"A.swift\""
         ),
     ]

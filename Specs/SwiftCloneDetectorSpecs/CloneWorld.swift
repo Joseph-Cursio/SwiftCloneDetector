@@ -162,10 +162,7 @@ final class CloneWorld {
 
         let found = command.findClones(in: sources)
         let crossProject = command.crossProject ? CrossProjectAnalyzer(roots: roots).analyze(found) : nil
-        let split = partitionClasses(
-            crossProject?.map(\.cloneClass) ?? found,
-            baseline: baseline?.fingerprintSet ?? []
-        )
+        let split = (baseline ?? Baseline(clones: [])).partition(crossProject?.map(\.cloneClass) ?? found)
         scan = Scan(
             files: sources.map(\.path),
             reported: split.new,

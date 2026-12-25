@@ -29,6 +29,7 @@ struct CloneClassMergeTests {
                     endColumn: 1
                 )
             },
+            codeHashes: ranges.map { _ in 1 },
             pass: pass
         )
     }

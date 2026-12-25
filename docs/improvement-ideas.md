@@ -17,8 +17,9 @@ with sorted keys, so output is byte-stable between runs.
 
 `--write-baseline PATH` records the accepted clones; `--baseline PATH` then fails
 only on clones absent from it — the standard CI ratchet. Clone identity is its
-*shape* (mass + instance count + sorted file set), not its absolute line numbers,
-so a recorded clone survives line drift while a materially changed one resurfaces.
+code (apart from names and values), its mass and the file of each copy, not its
+absolute line numbers, so a recorded clone survives line drift and renaming while a
+changed one resurfaces.
 The baseline file is fingerprint-sorted and carries each clone's files/mass for
 reviewable diffs. Works in `--cross-project` mode too.
 

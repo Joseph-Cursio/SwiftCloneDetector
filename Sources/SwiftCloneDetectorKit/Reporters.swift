@@ -13,7 +13,8 @@
 import Foundation
 
 /// Key under `partialFingerprints` so GitHub can track a clone across runs.
-private let kFingerprintKey = "swiftCloneDetector/v1"
+/// Its version is the fingerprint scheme's, as a baseline's is.
+private let kFingerprintKey = "swiftCloneDetector/v\(Baseline.currentVersion)"
 private let kSarifLevel = "warning"
 private let kSarifVersion = "2.1.0"
 private let kSarifSchema = "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1.0.json"

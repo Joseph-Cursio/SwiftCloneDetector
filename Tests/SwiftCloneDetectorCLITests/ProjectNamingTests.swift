@@ -45,7 +45,8 @@ struct ProjectNamingTests {
             CloneInstance(path: path, startLine: 1, startColumn: 1, endLine: 10, endColumn: 1)
         }
         let roots = projectRoots(consumers: ["App1/Sources", "App2/Sources"], shared: [])
-        let cross = CrossProjectAnalyzer(roots: roots).analyze([CloneClass(mass: 40, instances: instances)])
+        let cloneClass = CloneClass(mass: 40, instances: instances, codeHashes: instances.map { _ in 1 })
+        let cross = CrossProjectAnalyzer(roots: roots).analyze([cloneClass])
         #expect(cross.map(\.projects) == [["App1/Sources", "App2/Sources"]])
     }
 }

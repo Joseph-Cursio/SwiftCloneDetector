@@ -175,7 +175,11 @@ public struct CloneFinder {
                     converter: converters[fragment.span.fileIndex]
                 )
             }
-            result.append(CloneClass(mass: group[0].span.mass, instances: instances))
+            result.append(CloneClass(
+                mass: group[0].span.mass,
+                instances: instances,
+                codeHashes: group.map { Structure.codeHash(of: [$0.span.node]) }
+            ))
         }
         return result
     }
