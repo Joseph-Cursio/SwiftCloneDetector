@@ -103,13 +103,20 @@ extension NearMissFinder {
     /// the report; nothing acted on it.
     ///
     /// Greedy, seeded largest-first so the biggest fragment anchors its class,
-    /// which is the one a reader opens. The cost is bounded by the pair loop
-    /// above, which is already quadratic in the component.
+    /// which is the one a reader opens. The cost is about that of the pair loop
+    /// above, which is already quadratic in the component: what lies inside a
+    /// fragment is looked at only for a pair that is near, of two constructs.
     ///
     /// **This trades recall for the guarantee, deliberately.** Where A and B
     /// score 0.90, B and C 0.90, but A and C 0.83 at a 0.85 threshold, the three
     /// no longer form one class: A and B pair, and C is left over. The pair
     /// B–C is genuinely lost. The alternative is claiming C is a copy of A.
+    ///
+    /// Two fragments with code in common never share a class. A function that is
+    /// little more than one loop scores high with that loop, but they are one piece
+    /// of code, not two copies. Reported, such pairs once counted 95% of a project's
+    /// lines as duplicated. Dropped only later, they would have kept both from the
+    /// classes they belong in: the loop from its near copy in another function.
     private func refine(
         _ component: [Int],
         fragments: [Fragment],
@@ -122,13 +129,50 @@ extension NearMissFinder {
             .map { (order: CloneOrder(spans: [fragments[$0].span]), index: $0) }
             .sorted { $0.order < $1.order }
             .map(\.index)
+        let nesting = FragmentNesting(of: component.map { (index: $0, range: fragments[$0].span.range) })
+
+        func areNearCopies(_ lhs: Int, _ rhs: Int) -> Bool {
+            scoring.similarity(lhs, rhs) >= similarityThreshold
+                && sharesNaming(fragments[lhs], fragments[rhs], naming: naming)
+        }
+
+        // Whether something of the same construct is near to `index`, and not identical.
+        var haveNearCopy: [Int: Bool] = [:]
+        func hasNearCopy(_ index: Int) -> Bool {
+            if let known = haveNearCopy[index] { return known }
+            let fragment = fragments[index]
+            let answer = component.contains { other in
+                fragments[other].span.construct == fragment.span.construct
+                    && fragments[other].signature != fragment.signature
+                    && fragments[other].span.range.overlaps(fragment.span.range) == false
+                    && areNearCopies(other, index)
+            }
+            haveNearCopy[index] = answer
+            return answer
+        }
+
+        // Whether `outer` is another construct than `index`, around a copy of it: the
+        // function around a copied loop. The loop is then the copy, if it is one of all
+        // of `members`. An identical loop makes no near-miss clone by itself, so it
+        // only counts when there is a near copy to make one with.
+        func holdsCopy(_ outer: Int, of index: Int, fitting members: [Int]) -> Bool {
+            let fragment = fragments[index]
+            guard fragments[outer].span.construct != fragment.span.construct else { return false }
+            return nesting.fragments(inside: fragments[outer].span.range).contains { inner in
+                fragments[inner].span.construct == fragment.span.construct
+                    && members.allSatisfy { areNearCopies(inner, $0) }
+                    && (fragments[inner].signature != fragment.signature || hasNearCopy(index))
+            }
+        }
 
         var classes: [[Int]] = []
         for index in ordered {
             let home = classes.firstIndex { members in
                 members.allSatisfy { member in
-                    scoring.similarity(member, index) >= similarityThreshold
-                        && sharesNaming(fragments[member], fragments[index], naming: naming)
+                    fragments[member].span.range.overlaps(fragments[index].span.range) == false
+                        && areNearCopies(member, index)
+                        && holdsCopy(member, of: index, fitting: [index]) == false
+                        && holdsCopy(index, of: member, fitting: members) == false
                 }
             }
             if let home {

@@ -378,11 +378,60 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
       Then the clones reported are:
         | Pump.swift:1-10, main.swift:1-8 |
 
-    # Each do statement scores over 0.75 with the function around it, so it is put in one clone with that. Both of those
-    # clones are then dropped, being one piece of code each, and nothing says that the do statements are near copies of
-    # each other. A higher --similarity can bring the clone back.
-    @wip
-    Scenario: Two near copies are still reported when each is also near to the function around it
+    # Each do statement also scores over 0.85 with the function around it, and the two functions are too far apart.
+    Scenario: Two near copies are reported when each is also near to the function around it
+      Given the Swift file "Export.swift":
+        """swift
+        func export(to url: URL) {
+            queue.wait(for: 5)
+            do {
+                let data = try encode(items)
+                try data.write(to: url)
+                log("saved", items.count)
+                names = [url.path, "copy"]
+            } catch {
+                log("failed", items.count)
+                show(error)
+            }
+        }
+        """
+      And the Swift file "Save.swift":
+        """swift
+        func save() {
+            do {
+                let data = try encode(items)
+                try data.write(to: url)
+                log("saved", items.count)
+            } catch {
+                log("failed", items.count)
+                show(error)
+            }
+        }
+        """
+      When the project is scanned with the options "--type3"
+      Then the clones reported are:
+        | Export.swift:3-11, Save.swift:2-9 |
+      When the project is scanned with the options "--type3 --similarity 0.8"
+      Then the clones reported are:
+        | Export.swift:1-12, Save.swift:1-10 |
+      When "Save.swift" is changed to:
+        """swift
+        do {
+            let data = try encode(items)
+            try data.write(to: url)
+            log("saved", items.count)
+        } catch {
+            log("failed", items.count)
+            show(error)
+        }
+        """
+      And the project is scanned with the options "--type3 --similarity 0.75"
+      Then the clones reported are:
+        | Export.swift:3-11, Save.swift:1-8 |
+
+    # The do statement in Export.swift is also near to the whole function in Save.swift. The copy is the do statement in
+    # that function, being the same kind of statement.
+    Scenario: A copy is found inside the function around it, not taken to be that function
       Given the Swift file "Export.swift":
         """swift
         do {
@@ -451,6 +500,39 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
       And the project is scanned with the options "--type3 --similarity 0.75"
       Then the clones reported are:
         | Export.swift:8-18, Save.swift:2-10 |
+
+    # The if statement scores over 0.85 with the other two calls, but it isn't one of them: the call inside it is.
+    Scenario: Copies of a statement are one clone, though one of them has an if statement around it
+      Given the Swift file "Write.swift":
+        """swift
+        func first(_ root: URL, _ manifest: String) {
+            makeFolder(root)
+            try? manifest.write(
+                toFile: (root as NSString).appendingPathComponent("Package.swift"),
+                atomically: true, encoding: .utf8, mode: [.owner, .group], log: { log(root, $0.name) }
+            )
+        }
+        func second(_ root: URL, _ manifest: String, withManifest: Bool) {
+            if withManifest {
+                try? manifest.write(
+                    toFile: (root as NSString).appendingPathComponent("Package.swift"),
+                    atomically: true, encoding: .utf8, mode: [.owner, .group], log: { log(root, $0.name) }
+                )
+            }
+            for name in names { print(name); add(name) }
+            while isBusy { wait() }
+        }
+        func third(_ root: URL, _ manifest: String) {
+            switch root { case .a: open(root); default: close(root) }
+            try? manifest.lowercased().write(
+                toFile: (root as NSString).appendingPathComponent("Package.swift"),
+                atomically: true, encoding: .utf8, mode: [.owner, .group], log: { log(root, $0.name) }
+            )
+        }
+        """
+      When the project is scanned with the options "--type3"
+      Then the clones reported are:
+        | Write.swift:3-6, Write.swift:10-13, Write.swift:20-23 |
 
   Rule: Exact and renamed copies aren't near copies
 

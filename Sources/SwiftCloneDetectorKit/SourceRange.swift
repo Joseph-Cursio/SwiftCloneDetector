@@ -35,11 +35,14 @@ struct SourceRange: Comparable {
         fileIndex == other.fileIndex && startOffset >= other.startOffset && endOffset <= other.endOffset
     }
 
+    /// Whether this range and `other` have any code in common.
+    func overlaps(_ other: Self) -> Bool {
+        fileIndex == other.fileIndex && startOffset < other.endOffset && other.startOffset < endOffset
+    }
+
     /// Whether this range lies inside `other` and is strictly smaller than it.
     ///
-    /// The self-overlap filter needs this rather than `isContained(in:)`: two
-    /// members of one cluster with identical ranges each contain the other, so a
-    /// non-strict test would discard both and leave the cluster empty.
+    /// Two fragments can have identical ranges, and then each contains the other.
     func isStrictlyContained(in other: Self) -> Bool {
         isContained(in: other) && (startOffset > other.startOffset || endOffset < other.endOffset)
     }

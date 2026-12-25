@@ -32,6 +32,23 @@ struct FragmentSpan {
     /// The kind of construct this fragment is anchored to.
     var kind: SyntaxKind { node.kind }
 
+    /// The kind of statement or declaration this fragment is. A statement and a
+    /// member of a type are anchored to the item that holds them, whatever it is. A
+    /// labelled loop is a loop.
+    var construct: SyntaxKind {
+        if let member = node.as(MemberBlockItemSyntax.self) {
+            return member.decl.kind
+        }
+        guard let item = node.as(CodeBlockItemSyntax.self)?.item else {
+            return kind
+        }
+        if let labeled = Syntax(item).as(LabeledStmtSyntax.self) {
+            return labeled.statement.kind
+        }
+        // An `if` or a `switch` used as a statement is an expression in another node.
+        return Syntax(item).as(ExpressionStmtSyntax.self)?.expression.kind ?? Syntax(item).kind
+    }
+
     /// The byte range this fragment occupies.
     var range: SourceRange {
         SourceRange(fileIndex: fileIndex, startOffset: startOffset, endOffset: endOffset)
