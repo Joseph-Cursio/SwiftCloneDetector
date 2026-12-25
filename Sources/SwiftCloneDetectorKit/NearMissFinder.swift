@@ -219,6 +219,7 @@ public struct NearMissFinder {
             result.append(CloneClass(
                 mass: members.map(\.span.mass).max() ?? 0,
                 instances: instances,
+                codeHashes: members.map { Structure.codeHash(of: [$0.span.node]) },
                 similarity: minimumPairwiseSimilarity(memberIndices, scoring: scoring),
                 pass: .nearMiss
             ))

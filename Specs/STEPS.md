@@ -19,7 +19,8 @@ Swift code that doesn't parse fails the step, as the parser would repair it and 
 | `Given the Swift file {string}, saved as Latin-1:` and a doc string | A file of the project that isn't UTF-8. It needs a character such as é, or it would be both. | Writes it in Latin-1. |
 | `Given the Swift files:` and a table of one column, with no header | Files of the project, by their paths, where what is in them doesn't matter. | Writes each, holding an empty struct. |
 | `Given the project's clones are recorded as the baseline` | What `--write-baseline` does with the project as it is now and the default options. A project with no clones fails the step. | Scans as `When the project is scanned` does, and makes a `Baseline` of the clones. |
-| `Given the baseline records the clone:` and a table with the columns `instances`, `mass` and `similarity` | A baseline that has this clone, described by its shape with no code. | A `Baseline` of a `CloneClass` for each row. |
+| `Given the project's clones are recorded as the baseline with the options {string}` | The same with these options, which are read as in `the project is scanned with the options {string}`. | The same. |
+| `Given the baseline records the clone:` and a table with the columns `instances`, `mass`, `code` and `similarity` | A baseline that has this clone, described by the parts of it the fingerprint has. | A `Baseline` of a `CloneClass` for each row. |
 
 ## When
 
@@ -33,7 +34,8 @@ A scan makes the calls `CloneDetectorCommand.run()` makes up to the report, in t
 | `When the project is scanned with the options {string}` | The same with these options. They are split at spaces with no shell, so a glob needs no quotes. Another path, `--cross-project`, `--shared`, `--baseline` and `--write-baseline` fail the step: the first three are for `the command {string} is run`, and the others it can't do. | Parses the options, then scans. |
 | `When the path {string} is scanned` | `swift-clone-detector` with a file or folder of the project, and no options. | Scans that path. |
 | `When the command {string} is run` | The whole command line, such as `swift-clone-detector --cross-project App1 App2`, in the project's folder. For what the phrases above can't say: several paths, a path that isn't there, `--cross-project` and `--shared`. It is split at spaces with no shell. A path outside the project, `--exclude`, `--baseline` and `--write-baseline` fail the step. | Parses the arguments, then scans the paths they name. |
-| `When the project is scanned against the baseline` | `--baseline`, with the baseline a Given step recorded and no other options. | Scans, and splits the clones with `partitionClasses`. |
+| `When the project is scanned against the baseline` | `--baseline`, with the baseline a Given step recorded and no other options. | Scans, and splits the clones with `Baseline.partition(_:)`. |
+| `When the project is scanned against the baseline with the options {string}` | The same with these options, which are read as in `the project is scanned with the options {string}`. | The same. |
 
 ## Then
 
@@ -50,10 +52,10 @@ A clone is written as the places its copies are at, such as `A.swift:1-7, B.swif
 | `Then the passes that found the clones are:` and a table with the columns `pass` and `instances` | Every clone the scan reports, the largest first, and the pass the text report names for it when there are several: `exact`, `sequence` or `near-miss`. | The label of each clone's `pass`. |
 | `Then the JSON report's clones are:` and a table with the columns `pass` and `instances` | Every clone `--format json` prints, and its `pass`, which is empty if the report doesn't give one. | Reads the text of `jsonReport`. |
 | `Then the SARIF report's clones are:` and a table with the columns `rule` and `instances` | Every clone `--format sarif` prints, and the rule it is filed under. | Reads the text of `sarifReport`. |
-| `Then the number of clones the baseline suppresses is {int}` | How many clones were found but left out of the report, as the baseline has them. | The clones `partitionClasses` calls known. |
-| `Then the baseline knows these clones:` and a table with the columns `instances`, `mass`, `similarity` and `known` | For each row, `yes` if a run that found this clone would leave it out of the report, or `no`. | `partitionClasses` of a `CloneClass` for the row. |
+| `Then the number of clones the baseline suppresses is {int}` | How many clones were found but left out of the report, as the baseline has them. | The clones `Baseline.partition(_:)` calls known. |
+| `Then the baseline knows these clones:` and a table with the columns `instances`, `mass`, `code`, `similarity` and `known` | For each row, `yes` if a run that found this clone would leave it out of the report, or `no`. | `Baseline.partition(_:)` of a `CloneClass` for the row. |
 
-In a table of clones, **instances** is the places, **mass** the size in syntax nodes, and **similarity** a near-miss clone's, from 0 to 1, or empty for an exact clone.
+In a table of clones, **instances** is the places, **mass** the size in syntax nodes, **code** a made-up name for the code of each copy, or one name if it is the same, and **similarity** a near-miss clone's, from 0 to 1, or empty for an exact clone.
 
 ## Tags
 

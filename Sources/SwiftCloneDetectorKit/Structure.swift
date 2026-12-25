@@ -53,4 +53,36 @@ enum Structure {
         }
         parts.append(")")
     }
+
+    /// A hash of the code of `nodes`, one copy of a clone, for its fingerprint. It is the
+    /// same for all copies that match, whichever clone type is searched for.
+    ///
+    /// Literals count only as an integer, a decimal or a string (`true` and `false` are
+    /// keywords, so they do count), and names only by which of them are the same. So a known
+    /// clone isn't new when something in it is renamed or a value changed, but it is when it
+    /// uses one variable in place of another.
+    static func codeHash(of nodes: some Sequence<Syntax>) -> UInt64 {
+        var hash = FNV64()
+        var mapping: [String: Int] = [:]
+        func walk(_ node: Syntax) {
+            if let token = node.as(TokenSyntax.self) {
+                if case .identifier = token.tokenKind {
+                    hash.combine(Normalization.type2.consistentText(for: token, mapping: &mapping))
+                } else {
+                    hash.combine(Normalization.type2.canonicalText(for: token))
+                }
+                hash.combine(" ")
+                return
+            }
+            hash.combine("(\(node.kind) ")
+            for child in node.children(viewMode: .sourceAccurate) {
+                walk(child)
+            }
+            hash.combine(")")
+        }
+        for node in nodes {
+            walk(node)
+        }
+        return hash.value
+    }
 }

@@ -92,7 +92,7 @@ public struct SequenceCloneFinder {
             : .uniform
         let naming = SequenceNaming(lists: lists, weights: weights)
         let runClasses = detectRuns(in: lists, naming: naming, converters: converters)
-        return subsume(runClasses, sources: sources, converters: converters)
+        return subsume(runClasses, lists: lists, sources: sources, converters: converters)
     }
 
     // MARK: - Collect lists
@@ -247,6 +247,7 @@ public struct SequenceCloneFinder {
 
     private func subsume(
         _ runClasses: [SequenceRunClass],
+        lists: [[Item]],
         sources: [SourceInput],
         converters: [SourceLocationConverter]
     ) -> [CloneClass] {
@@ -278,7 +279,16 @@ public struct SequenceCloneFinder {
                     endColumn: end.column
                 )
             }
-            result.append(CloneClass(mass: runClass.mass, instances: instances, pass: .sequence))
+            let codeHashes = runClass.runs.map(\.position).map { position in
+                let items = lists[position.listId][position.index..<(position.index + runClass.length)]
+                return Structure.codeHash(of: items.map(\.span.node))
+            }
+            result.append(CloneClass(
+                mass: runClass.mass,
+                instances: instances,
+                codeHashes: codeHashes,
+                pass: .sequence
+            ))
         }
         return result
     }

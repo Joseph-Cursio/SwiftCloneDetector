@@ -22,7 +22,8 @@ struct ReporterTests {
     private func exactClone() -> CloneClass {
         CloneClass(
             mass: 80,
-            instances: [instance("a.swift", 10, 20), instance("b.swift", 60, 70)]
+            instances: [instance("a.swift", 10, 20), instance("b.swift", 60, 70)],
+            codeHashes: [1, 1]
         )
     }
 
@@ -30,6 +31,7 @@ struct ReporterTests {
         CloneClass(
             mass: 120,
             instances: [instance("a.swift", 1, 12), instance("b.swift", 30, 42)],
+            codeHashes: [1, 2],
             similarity: 0.9
         )
     }
@@ -112,7 +114,7 @@ struct ReporterTests {
         #expect(result["level"] as? String == "warning")
 
         let prints = try #require(result["partialFingerprints"] as? [String: Any])
-        #expect(prints["swiftCloneDetector/v1"] as? String == cloneFingerprint(for: clone))
+        #expect(prints["swiftCloneDetector/v2"] as? String == cloneFingerprint(for: clone))
 
         let locations = try #require(result["locations"] as? [[String: Any]])
         #expect(locations.count == 2)

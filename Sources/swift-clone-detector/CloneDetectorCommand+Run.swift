@@ -125,8 +125,7 @@ extension CloneDetectorCommand {
         guard let path = baselinePath else {
             return (classes, 0)
         }
-        let fingerprints = try loadBaseline(at: path).fingerprintSet
-        let split = partitionClasses(classes, baseline: fingerprints)
+        let split = try loadBaseline(at: path).partition(classes)
         return (split.new, split.known.count)
     }
 
@@ -136,9 +135,8 @@ extension CloneDetectorCommand {
         guard let path = baselinePath else {
             return (clones, 0)
         }
-        let fingerprints = try loadBaseline(at: path).fingerprintSet
-        let reported = clones.filter { !fingerprints.contains(cloneFingerprint(for: $0.cloneClass)) }
-        return (reported, clones.count - reported.count)
+        let split = try loadBaseline(at: path).partition(clones, cloneClass: \.cloneClass)
+        return (split.new, split.known.count)
     }
 
     // Render results in the requested format, with a baseline note for text output.

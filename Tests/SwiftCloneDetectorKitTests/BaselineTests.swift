@@ -18,9 +18,15 @@ struct BaselineTests {
     private func cloneClass(
         _ instances: [CloneInstance],
         mass: Int = 100,
+        codeHashes: [UInt64]? = nil,
         similarity: Double? = nil
     ) -> CloneClass {
-        CloneClass(mass: mass, instances: instances, similarity: similarity)
+        CloneClass(
+            mass: mass,
+            instances: instances,
+            codeHashes: codeHashes ?? instances.map { _ in 1 },
+            similarity: similarity
+        )
     }
 
     @Test("fingerprint is stable when only line numbers drift")
@@ -76,12 +82,100 @@ struct BaselineTests {
     func partitionSplits() {
         let known = cloneClass([instance("a.swift", 1, 5), instance("b.swift", 1, 5)])
         let fresh = cloneClass([instance("c.swift", 1, 5), instance("d.swift", 1, 5)])
-        let baseline = Baseline(classes: [known]).fingerprintSet
-
-        let split = partitionClasses([known, fresh], baseline: baseline)
+        let split = Baseline(classes: [known]).partition([known, fresh])
         #expect(split.known.count == 1)
         #expect(split.new.count == 1)
         #expect(cloneFingerprint(for: split.new[0]) == cloneFingerprint(for: fresh))
+    }
+
+    // The two that were there may be any two of the three.
+    @Test("of clones that share a fingerprint, no more are known than were recorded")
+    func countsClonesThatShareAFingerprint() {
+        let twins = [1, 11, 21].map { line in
+            cloneClass([instance("a.swift", line, line + 5), instance("b.swift", line, line + 5)])
+        }
+        let other = cloneClass([instance("c.swift", 1, 5), instance("d.swift", 1, 5)])
+        let baseline = Baseline(classes: twins.prefix(2) + [other])
+
+        #expect(baseline.partition(Array(twins.prefix(1))).new.isEmpty)
+        #expect(baseline.partition(Array(twins.prefix(2))).new.isEmpty)
+        let split = baseline.partition(twins + [other])
+        #expect(split.new.map { $0.instances[0].startLine } == [1, 11, 21])
+        #expect(split.known.map { $0.instances[0].path } == ["c.swift"])
+    }
+
+    @Test("fingerprint shifts when the code of a copy changes, whichever comes first")
+    func differsOnCode() {
+        let instances = [instance("a.swift", 1, 5), instance("b.swift", 1, 5)]
+        let original = cloneFingerprint(for: cloneClass(instances, codeHashes: [1, 2]))
+        #expect(cloneFingerprint(for: cloneClass(instances, codeHashes: [2, 1])) == original)
+        #expect(cloneFingerprint(for: cloneClass(instances, codeHashes: [1, 3])) != original)
+    }
+
+    // What each pass finds for `code` copied into two files.
+    private func fingerprints(by pass: any ClonePass, of code: String, and other: String? = nil) -> [String] {
+        pass.find(in: [SourceInput(path: "a.swift", text: code), SourceInput(path: "b.swift", text: other ?? code)])
+            .map(cloneFingerprint)
+    }
+
+    private func body(_ name: String, _ sign: String, last: String = "<", extra: String = "") -> String {
+        """
+        func load() {
+            let \(name) = first \(sign) second
+            store(\(name), key)
+            notify(\(name) \(last) limit)
+            \(extra)
+        }
+        """
+    }
+
+    @Test("each pass tells other code of one size apart, but not renamed code")
+    func passesFingerprintTheCode() {
+        let exact: [any ClonePass] = [
+            CloneFinder(normalization: .type2, minMass: 10),
+            CloneFinder(normalization: .type1, minMass: 10),
+            SequenceCloneFinder(normalization: .type2, minMass: 10),
+            SequenceCloneFinder(normalization: .type1, minMass: 10),
+        ]
+        for pass in exact {
+            let original = fingerprints(by: pass, of: body("sum", "+"))
+            #expect(original.count == 1)
+            #expect(fingerprints(by: pass, of: body("total", "+")) == original)
+            #expect(fingerprints(by: pass, of: body("sum", "-")) != original)
+            #expect(fingerprints(by: pass, of: body("sum", "+", last: ">")) != original)
+        }
+        // The clone is the same whether or not names had to match for it to be found.
+        let code = body("sum", "+")
+        #expect(fingerprints(by: exact[0], of: code) == fingerprints(by: exact[1], of: code))
+    }
+
+    // Two of the values are the same at first, and none is in the end.
+    @Test("changing a value keeps the fingerprint, whichever values were the same")
+    func ignoresValues() {
+        func code(_ first: String, _ second: String, _ text: String) -> String {
+            """
+            func set() {
+                let low = \(first)
+                let high = \(second)
+                show(low, high, "\(text)", "a")
+            }
+            """
+        }
+        let original = fingerprints(by: CloneFinder(minMass: 10), of: code("0", "0", "a"))
+        #expect(original.count == 1)
+        #expect(fingerprints(by: CloneFinder(minMass: 10), of: code("1", "2", "b")) == original)
+    }
+
+    @Test("a near-miss clone is told apart by the code of either copy")
+    func nearMissFingerprintsTheCode() {
+        let pass = NearMissFinder(minMass: 10, similarityThreshold: 0.5, minDistinctiveness: 0)
+        func find(_ sign: String, _ otherSign: String) -> [String] {
+            fingerprints(by: pass, of: body("sum", sign), and: body("sum", otherSign, extra: "log(key)"))
+        }
+        let original = find("+", "+")
+        #expect(original.count == 1)
+        #expect(find("+", "-") != original)
+        #expect(find("-", "+") != original)
     }
 
     @Test("baseline entries are sorted by fingerprint for stable diffs")

@@ -21,7 +21,7 @@ enum CloneTable {
     }
 
     /// The columns that describe a clone.
-    static let columns = ["instances", "mass", "similarity"]
+    static let columns = ["instances", "mass", "code", "similarity"]
 
     private static let separator = ", "
 
@@ -70,12 +70,27 @@ enum CloneTable {
             similarity.isEmpty || similarityValue.map { (0...1).contains($0) } == true,
             "A similarity is between 0 and 1, or empty for an exact clone, not \"\(similarity)\"."
         )
+        let instances = try (cells["instances"] ?? "").components(separatedBy: separator).map(instance)
         return CloneClass(
             mass: massValue,
-            instances: try (cells["instances"] ?? "").components(separatedBy: separator).map(instance),
+            instances: instances,
+            codeHashes: try codeHashes(from: cells["code"] ?? "", copies: instances.count),
             similarity: similarityValue,
             pass: similarity.isEmpty ? .subtree : .nearMiss
         )
+    }
+
+    /// The code of each copy goes by a name, or by one name for all if it is the same.
+    private static func codeHashes(from text: String, copies: Int) throws -> [UInt64] {
+        let names = text.isEmpty ? [] : text.components(separatedBy: separator)
+        try expect(
+            names.count == 1 || names.count == copies,
+            "The code is one name, or one for each copy, not \"\(text)\"."
+        )
+        let hashes = names.map { name in
+            name.utf8.reduce(UInt64(0)) { $0 &* 31 &+ UInt64($1) }
+        }
+        return names.count == copies ? hashes : Array(repeating: hashes[0], count: copies)
     }
 
     private static func instance(from text: String) throws -> CloneInstance {

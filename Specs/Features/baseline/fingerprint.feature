@@ -1,50 +1,61 @@
-Feature: A baseline knows a clone by its shape, not by where it is
+Feature: A baseline knows a clone by its code, not by where it is
   --write-baseline records the clones a project already has, and a run with --baseline reports only the others. A clone
-  is known by a fingerprint of its size in syntax nodes (its mass), how many copies there are, the files they are in
-  and, for a near-miss clone, how similar they are. Line numbers are left out, so it stays known as the code around it
-  moves.
+  is known by a fingerprint of its code, its size in syntax nodes (its mass), the file each copy is in and, for a
+  near-miss clone, how similar the copies are. Line numbers are left out, so it stays known as the code around it moves.
+  Of the code, the values of numbers and strings are left out, and names count only by which of them are the same.
 
-  Rule: The fingerprint is the mass, the number of copies, their files and the similarity
+  Rule: The fingerprint is the mass, the code, the file of each copy and the similarity
 
     Scenario: What makes an exact clone new
       Given the baseline records the clone:
-        | instances                    | mass | similarity |
-        | A.swift:10-20, B.swift:30-40 | 100  |            |
+        | instances                    | mass | code | similarity |
+        | A.swift:10-20, B.swift:30-40 | 100  | sum  |            |
       Then the baseline knows these clones:
-        | instances                                     | mass | similarity | known |
-        | A.swift:10-20, B.swift:30-40                  | 100  |            | yes   |
-        | A.swift:110-120, B.swift:1-11                 | 100  |            | yes   |
-        | B.swift:30-40, A.swift:10-20                  | 100  |            | yes   |
-        | A.swift:10-20, B.swift:30-40                  | 101  |            | no    |
-        | A.swift:10-20, B.swift:30-40, B.swift:50-60   | 100  |            | no    |
-        | A.swift:10-20, C.swift:30-40                  | 100  |            | no    |
-        | A.swift:10-20, Sub/B.swift:30-40              | 100  |            | no    |
-        | A.swift:10-20, B.swift:30-40                  | 100  | 1.0        | no    |
+        | instances                                     | mass | code    | similarity | known |
+        | A.swift:10-20, B.swift:30-40                  | 100  | sum     |            | yes   |
+        | A.swift:110-120, B.swift:1-11                 | 100  | sum     |            | yes   |
+        | B.swift:30-40, A.swift:10-20                  | 100  | sum     |            | yes   |
+        | A.swift:10-20, B.swift:30-40                  | 100  | product |            | no    |
+        | A.swift:10-20, B.swift:30-40                  | 101  | sum     |            | no    |
+        | A.swift:10-20, B.swift:30-40, B.swift:50-60   | 100  | sum     |            | no    |
+        | A.swift:10-20, A.swift:30-40                  | 100  | sum     |            | no    |
+        | A.swift:10-20, C.swift:30-40                  | 100  | sum     |            | no    |
+        | A.swift:10-20, Sub/B.swift:30-40              | 100  | sum     |            | no    |
+        | A.swift:10-20, B.swift:30-40                  | 100  | sum     | 1.0        | no    |
 
     Scenario: A near-miss clone's similarity counts to the nearest percent
       Given the baseline records the clone:
-        | instances                  | mass | similarity |
-        | A.swift:1-10, B.swift:1-12 | 100  | 0.87       |
+        | instances                  | mass | code         | similarity |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.87       |
       Then the baseline knows these clones:
-        | instances                  | mass | similarity | known |
-        | A.swift:1-10, B.swift:1-12 | 100  | 0.874      | yes   |
-        | A.swift:1-10, B.swift:1-12 | 100  | 0.866      | yes   |
-        | A.swift:1-10, B.swift:1-12 | 100  | 0.876      | no    |
-        | A.swift:1-10, B.swift:1-12 | 100  | 0.864      | no    |
+        | instances                  | mass | code         | similarity | known |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.874      | yes   |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.866      | yes   |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.876      | no    |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.864      | no    |
 
-    # The README says the set of files. A file counts once for each copy in it, so with three copies in two files it
-    # matters which file has two.
-    @undecided
+    Scenario: The code of every copy of a near-miss clone counts
+      Given the baseline records the clone:
+        | instances                  | mass | code         | similarity |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.87       |
+      Then the baseline knows these clones:
+        | instances                  | mass | code         | similarity | known |
+        | B.swift:1-12, A.swift:1-10 | 100  | product, sum | 0.87       | yes   |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, average | 0.87       | no    |
+        | A.swift:1-10, B.swift:1-12 | 100  | average, sum | 0.87       | no    |
+
+    # A file counts once for each copy in it. A copy made in another file is new, and so it is if that file has one
+    # already.
     Scenario: A copy moving between two files that both have one already is new
       Given the baseline records the clone:
-        | instances                                | mass | similarity |
-        | A.swift:1-5, A.swift:11-15, B.swift:1-5  | 100  |            |
+        | instances                                | mass | code | similarity |
+        | A.swift:1-5, A.swift:11-15, B.swift:1-5  | 100  | sum  |            |
       Then the baseline knows these clones:
-        | instances                                | mass | similarity | known |
-        | A.swift:1-5, A.swift:11-15, B.swift:1-5  | 100  |            | yes   |
-        | A.swift:1-5, B.swift:1-5, B.swift:11-15  | 100  |            | no    |
+        | instances                                | mass | code | similarity | known |
+        | A.swift:1-5, A.swift:11-15, B.swift:1-5  | 100  | sum  |            | yes   |
+        | A.swift:1-5, B.swift:1-5, B.swift:11-15  | 100  | sum  |            | no    |
 
-  Rule: An edit that keeps the shape keeps the clone known
+  Rule: An edit that changes only names, literals or places keeps the clone known
 
     Background:
       Given the Swift file "Cart.swift":
@@ -107,6 +118,31 @@ Feature: A baseline knows a clone by its shape, not by where it is
       Then no clones are reported
       And the number of clones the baseline suppresses is 1
 
+    Scenario: Names and numbers changed in both copies
+      When "Cart.swift" is changed to:
+        """swift
+        func cost(of items: [Int]) -> Int {
+            var all = 10
+            for item in items {
+                all += item
+            }
+            return all
+        }
+        """
+      And "Order.swift" is changed to:
+        """swift
+        func cost(of items: [Int]) -> Int {
+            var all = 10
+            for item in items {
+                all += item
+            }
+            return all
+        }
+        """
+      And the project is scanned against the baseline
+      Then no clones are reported
+      And the number of clones the baseline suppresses is 1
+
     Scenario: A statement added to both copies makes it new
       When "Cart.swift" is changed to:
         """swift
@@ -151,6 +187,27 @@ Feature: A baseline knows a clone by its shape, not by where it is
         | Cart.swift:1-7, Order.swift:1-7, Refund.swift:1-7 |
       And the number of clones the baseline suppresses is 0
 
+    Scenario: A copy removed makes it new, as it is with one more
+      Given the Swift file "Refund.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+        """
+      And the project's clones are recorded as the baseline
+      When "Refund.swift" is changed to:
+        """swift
+        struct Refund {}
+        """
+      And the project is scanned against the baseline
+      Then the clones reported are:
+        | Cart.swift:1-7, Order.swift:1-7 |
+      And the number of clones the baseline suppresses is 0
+
     Scenario: Renaming a file makes it new
       When "Order.swift" is renamed to "Purchase.swift"
       And the project is scanned against the baseline
@@ -158,9 +215,35 @@ Feature: A baseline knows a clone by its shape, not by where it is
         | Cart.swift:1-7, Purchase.swift:1-7 |
       And the number of clones the baseline suppresses is 0
 
-    # What the fingerprint leaves out: the code itself. The README lists what it has, but not this.
-    @undecided
-    Scenario: Other code of the same size, copied in the same files, counts as known
+    # Every name and number is as it was, but the last line returns another one of them.
+    Scenario: Another variable in the same place makes it new
+      When "Cart.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return prices
+        }
+        """
+      And "Order.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return prices
+        }
+        """
+      And the project is scanned against the baseline
+      Then the clones reported are:
+        | Cart.swift:1-7, Order.swift:1-7 |
+      And the number of clones the baseline suppresses is 0
+
+    # Only the operator is another one, so the size is the same.
+    Scenario: Other code of the same size, copied in the same files, is new
       When "Cart.swift" is changed to:
         """swift
         func longest(of names: [Text]) -> Text {
@@ -182,5 +265,133 @@ Feature: A baseline knows a clone by its shape, not by where it is
         }
         """
       And the project is scanned against the baseline
+      Then the clones reported are:
+        | Cart.swift:1-7, Order.swift:1-7 |
+      And the number of clones the baseline suppresses is 0
+
+  Rule: Of clones with one fingerprint, no more are known than were recorded
+
+    With --type1, code that is copied by other names is another clone, but its fingerprint is the same. With --sequence,
+    so are two runs of the same statements that share too few names to be one clone.
+
+    Background:
+      Given the Swift file "Cart.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+        """
+      And the Swift file "Order.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+        """
+
+    # Nothing says which of the two was recorded.
+    Scenario: When there are more, all of them are reported
+      Given the project's clones are recorded as the baseline with the options "--type1"
+      When "Cart.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+
+        func weight(of parcels: [Int]) -> Int {
+            var load = 0
+            for parcel in parcels {
+                load += parcel
+            }
+            return load
+        }
+        """
+      And "Order.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+
+        func weight(of parcels: [Int]) -> Int {
+            var load = 0
+            for parcel in parcels {
+                load += parcel
+            }
+            return load
+        }
+        """
+      And the project is scanned against the baseline with the options "--type1"
+      Then the clones reported are:
+        | Cart.swift:1-7, Order.swift:1-7   |
+        | Cart.swift:9-15, Order.swift:9-15 |
+      And the number of clones the baseline suppresses is 0
+
+    Scenario: When there are as many or fewer, all of them are known
+      Given "Cart.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+
+        func weight(of parcels: [Int]) -> Int {
+            var load = 0
+            for parcel in parcels {
+                load += parcel
+            }
+            return load
+        }
+        """
+      And "Order.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+
+        func weight(of parcels: [Int]) -> Int {
+            var load = 0
+            for parcel in parcels {
+                load += parcel
+            }
+            return load
+        }
+        """
+      And the project's clones are recorded as the baseline with the options "--type1"
+      When the project is scanned against the baseline with the options "--type1"
+      Then no clones are reported
+      And the number of clones the baseline suppresses is 2
+      When "Cart.swift" is changed to:
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            return sum
+        }
+        """
+      And the project is scanned against the baseline with the options "--type1"
       Then no clones are reported
       And the number of clones the baseline suppresses is 1

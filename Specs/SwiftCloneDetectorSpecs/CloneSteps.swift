@@ -69,7 +69,7 @@ enum CloneSteps {
             try world.scan()
         }
         try registry.define("the project is scanned with the options {string}") { world, context in
-            try world.scan(options: context.arguments[0].text.split(separator: " ").map(String.init))
+            try world.scan(options: options(context.arguments[0]))
         }
         try registry.define("the path {string} is scanned") { world, context in
             try world.scan(context.arguments[0].text)
@@ -79,6 +79,9 @@ enum CloneSteps {
         }
         try registry.define("the project is scanned against the baseline") { world, _ in
             try world.scan(againstBaseline: true)
+        }
+        try registry.define("the project is scanned against the baseline with the options {string}") { world, context in
+            try world.scan(options: options(context.arguments[0]), againstBaseline: true)
         }
     }
 
@@ -158,6 +161,11 @@ enum CloneSteps {
             try world.scan()
             try world.recordBaseline(of: world.requireScan().reported)
         }
+        let recordWithOptions = "the project's clones are recorded as the baseline with the options {string}"
+        try registry.define(recordWithOptions) { world, context in
+            try world.scan(options: options(context.arguments[0]))
+            try world.recordBaseline(of: world.requireScan().reported)
+        }
         try registry.define("the baseline records the clone:") { world, context in
             let rows = try CloneTable.rows(of: context.dataTable())
             try world.recordBaseline(of: rows.map(\.clone))
@@ -169,19 +177,22 @@ enum CloneSteps {
             try expectEqual(suppressed, int(context.arguments[0]), what: "The number of clones suppressed")
         }
         try registry.define("the baseline knows these clones:") { world, context in
-            let fingerprints = try world.requireBaseline().fingerprintSet
+            let baseline = try world.requireBaseline()
             let table = try context.dataTable()
             let rows = try CloneTable.rows(of: table, extraColumn: "known")
             let expected = try rows.map { $0.cells + [word(for: try yesOrNo($0.extra))] }
             let actual = rows.map { row in
-                let split = partitionClasses([row.clone], baseline: fingerprints)
-                return row.cells + [word(for: split.new.isEmpty)]
+                row.cells + [word(for: baseline.partition([row.clone]).new.isEmpty)]
             }
             try expectEqual(rows: actual, expected, what: "The clones the baseline knows", header: table.header)
         }
     }
 
     // MARK: Reading a parameter
+
+    private static func options(_ value: ParameterValue) -> [String] {
+        value.text.split(separator: " ").map(String.init)
+    }
 
     private static func int(_ value: ParameterValue) throws -> Int {
         guard case let .int(number) = value else {
