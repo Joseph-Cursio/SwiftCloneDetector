@@ -119,7 +119,7 @@ extension NearMissFinder {
         // Biggest first, ties broken on position so a run is reproducible — the
         // same order a report uses, applied to one fragment at a time.
         let ordered = component
-            .map { (order: CloneOrder(fragments[$0].span), index: $0) }
+            .map { (order: CloneOrder(spans: [fragments[$0].span]), index: $0) }
             .sorted { $0.order < $1.order }
             .map(\.index)
 

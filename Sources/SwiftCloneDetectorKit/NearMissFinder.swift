@@ -88,7 +88,6 @@ public struct NearMissFinder {
     /// first and with nested sub-clones subsumed.
     public func find(in sources: [SourceInput]) -> [CloneClass] {
         let parsed = parseSources(sources)
-        let converters = parsed.map(\.converter)
         var fragments: [Fragment] = []
         for source in parsed {
             collect(
@@ -110,8 +109,7 @@ public struct NearMissFinder {
         return report(
             clusters,
             fragments: fragments,
-            sources: sources,
-            converters: converters,
+            parsed: parsed,
             scoring: scoring
         )
     }
@@ -182,17 +180,13 @@ public struct NearMissFinder {
     private func report(
         _ clusters: [[Int]],
         fragments: [Fragment],
-        sources: [SourceInput],
-        converters: [SourceLocationConverter],
+        parsed: [ParsedSource],
         scoring: FragmentScoring
     ) -> [CloneClass] {
         // Largest clones first, so nested sub-clones get subsumed. A near-miss
         // cluster's members differ in size, so the largest one sets its mass.
         let ordered = clusters
-            .map { cluster -> (order: CloneOrder, cluster: [Int]) in
-                let spans = cluster.map { fragments[$0].span }
-                return (CloneOrder(mass: spans.map(\.mass).max() ?? 0, spans: spans), cluster)
-            }
+            .map { cluster in (order: CloneOrder(spans: cluster.map { fragments[$0].span }), cluster: cluster) }
             .sorted { $0.order < $1.order }
             .map(\.cluster)
 
@@ -209,13 +203,7 @@ public struct NearMissFinder {
                 claimed.claim(member.span)
             }
 
-            let instances = members.map { member in
-                member.span.cloneInstance(
-                    path: sources[member.span.fileIndex].path,
-                    converter: converters[member.span.fileIndex]
-                )
-            }
-
+            let instances = members.map { $0.span.cloneInstance(in: parsed[$0.span.fileIndex]) }
             result.append(CloneClass(
                 mass: members.map(\.span.mass).max() ?? 0,
                 instances: instances,

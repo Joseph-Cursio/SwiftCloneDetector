@@ -81,7 +81,6 @@ public struct SequenceCloneFinder {
     /// and with runs subsumed by larger runs that contain them.
     public func find(in sources: [SourceInput]) -> [CloneClass] {
         let parsed = parseSources(sources)
-        let converters = parsed.map(\.converter)
         var lists: [[Item]] = []
         for source in parsed {
             collectLists(Syntax(source.tree), fileIndex: source.index, into: &lists)
@@ -91,8 +90,8 @@ public struct SequenceCloneFinder {
             ? IdentifierWeights.rarity(over: parsed.map { Syntax($0.tree) })
             : .uniform
         let naming = SequenceNaming(lists: lists, weights: weights)
-        let runClasses = detectRuns(in: lists, naming: naming, converters: converters)
-        return subsume(runClasses, lists: lists, sources: sources, converters: converters)
+        let runClasses = detectRuns(in: lists, naming: naming, parsed: parsed)
+        return subsume(runClasses, lists: lists, parsed: parsed)
     }
 
     // MARK: - Collect lists
@@ -114,7 +113,7 @@ public struct SequenceCloneFinder {
     private func detectRuns(
         in lists: [[Item]],
         naming: SequenceNaming,
-        converters: [SourceLocationConverter]
+        parsed: [ParsedSource]
     ) -> [SequenceRunClass] {
         let starts = lists.indices.flatMap { listId in
             lists[listId].indices.map { Position(listId: listId, index: $0) }
@@ -123,7 +122,7 @@ public struct SequenceCloneFinder {
         for group in groups(of: starts, byItemAt: 0, lists: lists) {
             extend(group, length: 1, lists: lists, into: &found) { positions, length in
                 emit(positions, length: length, lists: lists, naming: naming).filter { runClass in
-                    runClass.runs.allSatisfy { $0.lineCount(in: converters) >= minLines }
+                    runClass.runs.allSatisfy { $0.lineCount(in: parsed) >= minLines }
                 }
             }
         }
@@ -248,8 +247,7 @@ public struct SequenceCloneFinder {
     private func subsume(
         _ runClasses: [SequenceRunClass],
         lists: [[Item]],
-        sources: [SourceInput],
-        converters: [SourceLocationConverter]
+        parsed: [ParsedSource]
     ) -> [CloneClass] {
         // Largest runs first, ties broken by position so the run is reproducible.
         let ordered = runClasses
@@ -268,11 +266,11 @@ public struct SequenceCloneFinder {
             }
 
             let instances = runClass.runs.map { instance -> CloneInstance in
-                let converter = converters[instance.range.fileIndex]
-                let start = converter.location(for: instance.startNode.positionAfterSkippingLeadingTrivia)
-                let end = converter.location(for: instance.endNode.endPositionBeforeTrailingTrivia)
+                let source = parsed[instance.range.fileIndex]
+                let start = source.converter.location(for: instance.startNode.positionAfterSkippingLeadingTrivia)
+                let end = source.converter.location(for: instance.endNode.endPositionBeforeTrailingTrivia)
                 return CloneInstance(
-                    path: sources[instance.range.fileIndex].path,
+                    path: source.path,
                     startLine: start.line,
                     startColumn: start.column,
                     endLine: end.line,

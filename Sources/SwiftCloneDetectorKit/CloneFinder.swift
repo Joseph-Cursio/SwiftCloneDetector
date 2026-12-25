@@ -54,7 +54,6 @@ public struct CloneFinder {
     /// and with sub-clones subsumed by the larger clones that contain them.
     public func find(in sources: [SourceInput]) -> [CloneClass] {
         let parsed = parseSources(sources)
-        let converters = parsed.map(\.converter)
         var fragments: [Fragment] = []
         for source in parsed {
             collect(
@@ -87,10 +86,10 @@ public struct CloneFinder {
         // a larger reported clone. Every member of a class is structurally
         // identical, so any one of them carries the class's mass.
         let ordered = classes
-            .map { (order: CloneOrder(mass: $0[0].span.mass, spans: $0.map(\.span)), group: $0) }
+            .map { (order: CloneOrder(spans: $0.map(\.span)), group: $0) }
             .sorted { $0.order < $1.order }
             .map(\.group)
-        return subsume(ordered, sources: sources, converters: converters)
+        return subsume(ordered, parsed: parsed)
     }
 
     // MARK: - Walk + hash
@@ -152,11 +151,7 @@ public struct CloneFinder {
 
     // MARK: - Subsumption
 
-    private func subsume(
-        _ classes: [[Fragment]],
-        sources: [SourceInput],
-        converters: [SourceLocationConverter]
-    ) -> [CloneClass] {
+    private func subsume(_ classes: [[Fragment]], parsed: [ParsedSource]) -> [CloneClass] {
         var claimed = ClaimedRanges()
         var result: [CloneClass] = []
 
@@ -169,12 +164,7 @@ public struct CloneFinder {
                 claimed.claim(fragment.span)
             }
 
-            let instances = group.map { fragment in
-                fragment.span.cloneInstance(
-                    path: sources[fragment.span.fileIndex].path,
-                    converter: converters[fragment.span.fileIndex]
-                )
-            }
+            let instances = group.map { $0.span.cloneInstance(in: parsed[$0.span.fileIndex]) }
             result.append(CloneClass(
                 mass: group[0].span.mass,
                 instances: instances,

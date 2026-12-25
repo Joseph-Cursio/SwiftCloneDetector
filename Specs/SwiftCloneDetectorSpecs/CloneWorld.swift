@@ -153,18 +153,14 @@ final class CloneWorld {
             paths: command.scanPaths.map { "\(project.path)/\($0)" },
             excluding: command.excludePatterns
         )
-        // In path order, as the order the file system lists files in would otherwise
-        // decide which of two clones of one size comes first.
-        let sources = command.scannable(discovered)
-            .map(relativeToProject)
-            .sorted { $0.path < $1.path }
+        let sources = command.scannable(discovered).map(relativeToProject)
         try expect(!sources.isEmpty, "No files are left to scan, which is a usage error: no .swift files found.")
 
         let found = command.findClones(in: sources)
         let crossProject = command.crossProject ? CrossProjectAnalyzer(roots: roots).analyze(found) : nil
         let split = (baseline ?? Baseline(clones: [])).partition(crossProject?.map(\.cloneClass) ?? found)
         scan = Scan(
-            files: sources.map(\.path),
+            files: sources.map(\.path).sorted(),
             reported: split.new,
             suppressed: baseline == nil ? nil : split.known.count,
             crossProject: crossProject,

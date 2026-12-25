@@ -137,6 +137,45 @@ Feature: The paths on the command line are the files to scan, and the folders to
         | . Sources |
         | Sources . |
 
+  Rule: The order the files are found in makes no difference
+
+    They are compared in the order of their names, as the file system may list a folder in any order.
+
+    # The copy in Keep.swift shares enough names with each of the others, but they share too few with each other. So it
+    # makes a clone with one of them, and that is the first by name.
+    Scenario Outline: The same files, in another order
+      Given the Swift file "Buy.swift":
+        """swift
+        func buy() {
+            cart.add(price + 1)
+            show(price, label)
+        }
+        """
+      And the Swift file "Keep.swift":
+        """swift
+        func keep() {
+            cart.add(price + 1)
+            store(price, key)
+        }
+        """
+      And the Swift file "Send.swift":
+        """swift
+        func send() {
+            queue.add(item + 1)
+            store(item, key)
+        }
+        """
+      When the command "swift-clone-detector --sequence --min-mass 15 <files>" is run
+      Then the clones reported are:
+        | Buy.swift:2-3, Keep.swift:2-3 |
+
+      Examples:
+        | files                           |
+        | Buy.swift Keep.swift Send.swift |
+        | Keep.swift Send.swift Buy.swift |
+        | Send.swift Buy.swift Keep.swift |
+        | Send.swift Keep.swift Buy.swift |
+
   Rule: What can't be read is left out, and the report doesn't say so
 
     It is a usage error only when no file is left to scan.

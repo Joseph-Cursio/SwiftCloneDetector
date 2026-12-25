@@ -207,9 +207,10 @@ codes):
 swift run swift-clone-detector --format sarif Sources > clones.sarif
 ```
 
-Every format encodes with sorted keys, so output is byte-stable from one run to
-the next. Each clone carries a stable `fingerprint` (see below); SARIF mirrors it
-in `partialFingerprints` so GitHub can track a clone across runs.
+The same command over the same files gives the same output, byte for byte, in
+whatever order the file system lists them: they are compared in the order of their
+paths. Each clone carries a stable `fingerprint` (see below); SARIF mirrors it in
+`partialFingerprints` so GitHub can track a clone across runs.
 
 ### Baseline mode (CI ratchet)
 

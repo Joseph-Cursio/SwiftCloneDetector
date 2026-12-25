@@ -9,7 +9,7 @@
 
 /// A half-open UTF-8 byte range within a single input file.
 struct SourceRange: Comparable {
-    /// Index of the source this range falls in, into the pass's input array.
+    /// Index of the source this range falls in, among the parsed ones.
     let fileIndex: Int
     /// UTF-8 offset of the first byte.
     let startOffset: Int
