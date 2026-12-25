@@ -343,8 +343,6 @@ Feature: Naming several passes runs them all, and a weaker finding never hides a
 
   Rule: A report from several passes says which one found each clone
 
-    So far only the text report does, and only when the clones found come from more than one pass.
-
     Background:
       Given the Swift file "Load.swift":
         """swift
@@ -368,8 +366,6 @@ Feature: Naming several passes runs them all, and a weaker finding never hides a
         }
         """
 
-    # The JSON has no pass, and gives the mode of the whole report as type1-2.
-    @wip
     Scenario: The JSON report gives each clone's pass
       When the project is scanned with the options "--all --format json"
       Then the JSON report's clones are:
@@ -390,9 +386,7 @@ Feature: Naming several passes runs them all, and a weaker finding never hides a
         | --sequence | type1-2-clone         | Load.swift:3-6, Reload.swift:4-7 |
         | --type3    | type3-near-miss-clone | Load.swift:1-7, Reload.swift:1-8 |
 
-    # With several passes the near miss is filed under type1-2-clone too, though its message says how similar
-    # the copies are, as only a near miss's does.
-    @wip
+    # A sequence clone is a run of exact copies, so it has their rule. Its message ends with "[sequence]".
     Scenario: The SARIF report of several passes files each clone under its own pass's rule
       When the project is scanned with the options "--all --format sarif"
       Then the SARIF report's clones are:

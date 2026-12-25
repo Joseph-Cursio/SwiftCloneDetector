@@ -29,6 +29,7 @@ enum CloneReportJSON {
     /// One clone class in a single-project run.
     struct Clone: Encodable {
         let fingerprint: String
+        let pass: String
         let mass: Int
         let lineSpan: Int
         let similarity: Double?
@@ -38,6 +39,7 @@ enum CloneReportJSON {
     /// One clone class in a cross-project run, with its projects and verdict.
     struct CrossClone: Encodable {
         let fingerprint: String
+        let pass: String
         let mass: Int
         let lineSpan: Int
         let similarity: Double?

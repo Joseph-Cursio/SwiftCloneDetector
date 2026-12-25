@@ -101,10 +101,8 @@ swift-clone-detector . --type3 --sequence # or name the ones you want
 
 Naming none still runs the subtree pass alone, and `--type3 --sequence` runs those
 two without it. `--type1` wins over `--type2` and applies to `--sequence` too, but
-not to `--type3`. When the clones found come from more than one pass, the text
-report labels each class with its pass, because "exact" and "87% similar" are
-different claims. The other formats don't yet: JSON gives no pass, and SARIF files
-every class under `type1-2-clone`.
+not to `--type3`. A report of several passes labels each class with the pass that
+found it, because "exact" and "87% similar" are different claims.
 
 A class whose every copy is inside a larger reported one is dropped, but merging
 never lets a weaker claim hide a stronger one — exact, then sequence, then
@@ -210,6 +208,16 @@ codes):
 # Upload to GitHub code-scanning so clones surface as inline PR annotations.
 swift run swift-clone-detector --format sarif Sources > clones.sarif
 ```
+
+In a run of several passes, both say which one found each clone:
+
+- **JSON:** each clone's `pass`, which is there for one pass too, is `exact`,
+  `sequence` or `near-miss`. `exact` is the pass of `--type1` and `--type2`, so
+  without `--type1` it includes renamed copies. The report's `mode` is `type1-2` or `type3` for a run of one pass, `combined` for several, and
+  `cross-project` with `--cross-project`.
+- **SARIF:** a near-miss clone is under the rule `type3-near-miss-clone`, and any
+  other under `type1-2-clone`. With `--cross-project` the rule is the group instead.
+  In a run of several passes, each message ends with the pass, such as `[sequence]`.
 
 The same command over the same files gives the same output, byte for byte, in
 whatever order the file system lists them: they are compared in the order of their

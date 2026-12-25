@@ -143,17 +143,17 @@ extension CloneDetectorCommand {
     func emit(_ classes: [CloneClass], fileCount: Int, suppressed: Int, skippedGenerated: Int) {
         switch format {
         case .text:
-            report(classes, fileCount: fileCount, nearMiss: reportsNearMiss)
+            print(textReport(classes, fileCount: fileCount, passes: passes))
             if suppressed > 0 {
                 print("(\(suppressed) known clone(s) suppressed by baseline.)")
             }
             reportSkippedGenerated(skippedGenerated)
 
         case .json:
-            print(jsonReport(classes, fileCount: fileCount, nearMiss: reportsNearMiss))
+            print(jsonReport(classes, fileCount: fileCount, passes: passes))
 
         case .sarif:
-            print(sarifReport(classes, nearMiss: reportsNearMiss))
+            print(sarifReport(classes, passes: passes))
         }
     }
 
@@ -166,7 +166,7 @@ extension CloneDetectorCommand {
     ) {
         switch format {
         case .text:
-            reportCrossProject(clones, roots: roots, fileCount: fileCount, nearMiss: reportsNearMiss)
+            print(textReportCrossProject(clones, roots: roots, fileCount: fileCount, passes: passes))
             if suppressed > 0 {
                 print("(\(suppressed) known clone(s) suppressed by baseline.)")
             }
@@ -176,7 +176,7 @@ extension CloneDetectorCommand {
             print(jsonReportCrossProject(clones, fileCount: fileCount))
 
         case .sarif:
-            print(sarifReportCrossProject(clones))
+            print(sarifReportCrossProject(clones, passes: passes))
         }
     }
 }

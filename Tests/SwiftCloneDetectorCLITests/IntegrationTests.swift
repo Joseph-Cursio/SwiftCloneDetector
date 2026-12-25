@@ -39,6 +39,58 @@ func combine(_ items: [String]) -> String {
 }
 """
 
+// Two functions that are near copies, and hold a run and a statement that are the same.
+private let kLoad = """
+func load(from url: URL) throws -> User {
+    let data = try Data(contentsOf: url)
+    guard !data.isEmpty else {
+        throw LoadError.empty
+    }
+    return try decoder.decode(User.self, from: data)
+}
+"""
+
+private let kReload = kLoad.replacingOccurrences(of: "    guard", with: "    log(url)\n    guard")
+
+// Options, and what the report of those two functions then holds.
+private let kPassReports: [([String], [String])] = [
+    (["--all"], ["similar [near-miss]:", "[sequence]:", "[exact]:", "Found 3 clone class(es)"]),
+    (["--all", "--format", "json"], [
+        #""pass" : "near-miss""#, #""pass" : "sequence""#, #""pass" : "exact""#, #""mode" : "combined""#,
+    ]),
+    (["--all", "--format", "sarif"], [
+        #""ruleId" : "type3-near-miss-clone""#, #""ruleId" : "type1-2-clone""#, "[sequence]", "[exact]",
+    ]),
+    (["--all", "--cross-project"], ["[near-miss]", "[sequence]", "[exact]", "Found 3 cross-project clone class(es)"]),
+    (["--all", "--cross-project", "--format", "json"], [
+        #""pass" : "near-miss""#, #""pass" : "sequence""#, #""pass" : "exact""#,
+    ]),
+    (["--all", "--cross-project", "--format", "sarif"], ["[near-miss]", "[sequence]", "[exact]"]),
+    (["--type3"], ["Found 1 Type-3 near-miss clone class(es)"]),
+    (["--type3", "--format", "json"], [#""mode" : "type3""#]),
+    (["--type3", "--format", "sarif"], [#"similar""#]),
+    (["--type3", "--cross-project"], ["Found 1 cross-project Type-3 near-miss clone class(es)"]),
+    (["--type3", "--cross-project", "--format", "sarif"], [#"similar""#]),
+]
+
+// Two functions that share a run of statements and nothing larger.
+private let kSharedRun = """
+func alpha() {
+    guard ready else { return }
+    let total = base + offset
+    cache[key] = total
+    notify(total, observer)
+    for item in items { drop(item) }
+}
+func beta() {
+    counter += 1
+    let total = base + offset
+    cache[key] = total
+    notify(total, observer)
+    print("done")
+}
+"""
+
 @Suite("Integration", .serialized)
 struct IntegrationTests {
     // MARK: Fixture + capture helpers
@@ -308,23 +360,7 @@ struct IntegrationTests {
 
     @Test("--sequence detects a statement run the subtree pass misses")
     func sequenceFindsRun() throws {
-        let runSource = """
-        func alpha() {
-            guard ready else { return }
-            let total = base + offset
-            cache[key] = total
-            notify(total, observer)
-            for item in items { drop(item) }
-        }
-        func beta() {
-            counter += 1
-            let total = base + offset
-            cache[key] = total
-            notify(total, observer)
-            print("done")
-        }
-        """
-        try withTree(["pair.swift": runSource]) { root in
+        try withTree(["pair.swift": kSharedRun]) { root in
             // The subtree pass finds nothing at this floor — the run isn't a node.
             let subtree = try run(["--min-mass", "20", root.path])
             #expect(subtree.exit == nil)
@@ -332,6 +368,19 @@ struct IntegrationTests {
             let sequence = try run(["--sequence", "--min-mass", "20", root.path])
             #expect(sequence.exit == 2)
             #expect(sequence.output.contains("Found 1 Type-1/2 clone class"))
+        }
+    }
+
+    // MARK: Which pass found a clone
+
+    @Test("each report says which pass found a clone", arguments: kPassReports)
+    func namesPasses(options: [String], expected: [String]) throws {
+        try withTree(["App1/Load.swift": kLoad, "App2/Reload.swift": kReload]) { root in
+            let result = try run(options + ["App1", "App2"].map { root.appendingPathComponent($0).path })
+            #expect(result.exit == 2)
+            for text in expected {
+                #expect(result.output.contains(text))
+            }
         }
     }
 }

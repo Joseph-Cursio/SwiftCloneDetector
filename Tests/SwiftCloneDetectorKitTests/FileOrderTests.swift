@@ -39,7 +39,7 @@ struct FileOrderTests {
         let files = sources(pass == .nearMiss ? ["+", "-", "*"] : ["+", "+", "+"])
         let orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
         let reports = orders.map { order in
-            jsonReport(finder(for: pass).find(in: order.map { files[$0] }), fileCount: files.count, nearMiss: false)
+            jsonReport(finder(for: pass).find(in: order.map { files[$0] }), fileCount: files.count, passes: [pass])
         }
         #expect(reports[0].contains("a.swift"))
         #expect(Set(reports).count == 1)

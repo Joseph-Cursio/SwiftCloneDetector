@@ -35,10 +35,10 @@ extension CloneStepsTests {
             message: "+ | exact    | A.swift:1-4, B.swift:1-4 |"
         ),
         Case(
-            testDescription: "a pass the JSON report doesn't give",
+            testDescription: "the wrong pass in the JSON report",
             steps: twoCopies + "When the project is scanned\nThen the JSON report's clones are:\n"
-                + "  | pass | instances |\n  | exact | A.swift:1-4, B.swift:1-4 |",
-            message: "A.swift:1-4, B.swift:1-4 |"
+                + "  | pass | instances |\n  | sequence | A.swift:1-4, B.swift:1-4 |",
+            message: "+ | exact    | A.swift:1-4, B.swift:1-4 |"
         ),
         Case(
             testDescription: "the wrong SARIF rule",

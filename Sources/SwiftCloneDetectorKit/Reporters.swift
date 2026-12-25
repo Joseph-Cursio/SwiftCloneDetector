@@ -52,13 +52,18 @@ func duplicatedLineCount(_ classes: [CloneClass]) -> Int {
     return total
 }
 
-private func similarityNote(_ cloneClass: CloneClass) -> String {
-    guard let similarity = cloneClass.similarity else {
-        return ""
+/// What a report says of a clone after its size: how similar the copies are, unless
+/// they are the same, and in a run of several `passes` the one that found it.
+package func closingNote(for cloneClass: CloneClass, passes: [DetectionPass]) -> String {
+    var note = ""
+    if let similarity = cloneClass.similarity {
+        let percentScale = 100.0
+        note += ", \(Int((similarity * percentScale).rounded()))% similar"
     }
-    let percentScale = 100.0
-    let percent = Int((similarity * percentScale).rounded())
-    return ", \(percent)% similar"
+    if passes.count > 1 {
+        note += " [\(cloneClass.pass.label)]"
+    }
+    return note
 }
 
 private func crossKindID(_ kind: CrossProjectKind) -> String {
@@ -83,9 +88,18 @@ private func crossKindDescription(_ kind: CrossProjectKind) -> String {
 
 // MARK: - JSON
 
+/// What a run's report is of: the type of clone its one pass finds, or several.
+private func mode(of passes: [DetectionPass]) -> String {
+    guard passes.count <= 1 else {
+        return "combined"
+    }
+    return passes == [.nearMiss] ? "type3" : "type1-2"
+}
+
 private func jsonClone(_ cloneClass: CloneClass) -> CloneReportJSON.Clone {
     CloneReportJSON.Clone(
         fingerprint: cloneFingerprint(for: cloneClass),
+        pass: cloneClass.pass.label,
         mass: cloneClass.mass,
         lineSpan: lineSpan(of: cloneClass),
         similarity: cloneClass.similarity,
@@ -97,6 +111,7 @@ private func jsonCrossClone(_ clone: CrossProjectClone) -> CloneReportJSON.Cross
     let cloneClass = clone.cloneClass
     return CloneReportJSON.CrossClone(
         fingerprint: cloneFingerprint(for: cloneClass),
+        pass: cloneClass.pass.label,
         mass: cloneClass.mass,
         lineSpan: lineSpan(of: cloneClass),
         similarity: cloneClass.similarity,
@@ -106,12 +121,12 @@ private func jsonCrossClone(_ clone: CrossProjectClone) -> CloneReportJSON.Cross
     )
 }
 
-/// Render clone classes as the detector's compact JSON schema.
-package func jsonReport(_ classes: [CloneClass], fileCount: Int, nearMiss: Bool) -> String {
+/// Render the clone classes that `passes` found as the detector's compact JSON schema.
+package func jsonReport(_ classes: [CloneClass], fileCount: Int, passes: [DetectionPass]) -> String {
     let report = CloneReportJSON.Report(
         tool: ToolInfo.name,
         version: ToolInfo.version,
-        mode: nearMiss ? "type3" : "type1-2",
+        mode: mode(of: passes),
         fileCount: fileCount,
         duplicatedLines: duplicatedLineCount(classes),
         cloneCount: classes.count,
@@ -160,32 +175,51 @@ private func sarifDocument(findings: [SARIF.Finding], rules: [SARIFRule]) -> Str
     return encodeToString(log)
 }
 
-/// Render clone classes as a SARIF 2.1.0 log.
-package func sarifReport(_ classes: [CloneClass], nearMiss: Bool) -> String {
-    let ruleID = nearMiss ? "type3-near-miss-clone" : "type1-2-clone"
-    let ruleName = nearMiss ? "Type-3 near-miss clone" : "Type-1/2 clone"
-    let rule = SARIFRule(
-        identifier: ruleID,
-        name: ruleName,
-        shortDescription: SARIF.Text(text: "Duplicated code detected by structural matching."),
-        defaultConfiguration: SARIF.Configuration(level: kSarifLevel)
-    )
+private func ruleID(for pass: DetectionPass) -> String {
+    switch pass {
+    case .subtree, .sequence:
+        return "type1-2-clone"
+
+    case .nearMiss:
+        return "type3-near-miss-clone"
+    }
+}
+
+private func ruleName(for pass: DetectionPass) -> String {
+    "\(pass.cloneType) clone"
+}
+
+/// The rules a run of `passes` can report against, each once.
+private func sarifRules(for passes: [DetectionPass]) -> [SARIFRule] {
+    let names = Dictionary(passes.map { (ruleID(for: $0), ruleName(for: $0)) }) { first, _ in first }
+    return names.sorted { $0.key < $1.key }.map { identifier, name in
+        SARIFRule(
+            identifier: identifier,
+            name: name,
+            shortDescription: SARIF.Text(text: "Duplicated code detected by structural matching."),
+            defaultConfiguration: SARIF.Configuration(level: kSarifLevel)
+        )
+    }
+}
+
+/// Render the clone classes that `passes` found as a SARIF 2.1.0 log.
+package func sarifReport(_ classes: [CloneClass], passes: [DetectionPass]) -> String {
     let findings = classes.map { cloneClass in
-        let message = "\(ruleName): \(cloneClass.instances.count) instances, "
+        let message = "\(ruleName(for: cloneClass.pass)): \(cloneClass.instances.count) instances, "
             + "\(cloneClass.mass) nodes (~\(lineSpan(of: cloneClass)) lines)"
-            + similarityNote(cloneClass)
+            + closingNote(for: cloneClass, passes: passes)
         return SARIF.Finding(
-            ruleID: ruleID,
+            ruleID: ruleID(for: cloneClass.pass),
             message: message,
             fingerprint: cloneFingerprint(for: cloneClass),
             instances: cloneClass.instances
         )
     }
-    return sarifDocument(findings: findings, rules: [rule])
+    return sarifDocument(findings: findings, rules: sarifRules(for: passes))
 }
 
-/// Render cross-project clones as a SARIF 2.1.0 log.
-package func sarifReportCrossProject(_ clones: [CrossProjectClone]) -> String {
+/// Render the cross-project clones that `passes` found as a SARIF 2.1.0 log.
+package func sarifReportCrossProject(_ clones: [CrossProjectClone], passes: [DetectionPass]) -> String {
     let rules = [
         SARIFRule(
             identifier: crossKindID(.hoistCandidate),
@@ -205,7 +239,7 @@ package func sarifReportCrossProject(_ clones: [CrossProjectClone]) -> String {
         let message = "\(crossKindDescription(clone.kind)): \(cloneClass.instances.count) instances, "
             + "\(cloneClass.mass) nodes (~\(lineSpan(of: cloneClass)) lines), "
             + "in \(clone.projects.joined(separator: " + "))"
-            + similarityNote(cloneClass)
+            + closingNote(for: cloneClass, passes: passes)
         return SARIF.Finding(
             ruleID: crossKindID(clone.kind),
             message: message,

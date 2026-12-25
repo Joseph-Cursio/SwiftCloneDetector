@@ -55,4 +55,16 @@ public enum DetectionPass: String, Sendable, Codable, CaseIterable {
             return "sequence"
         }
     }
+
+    /// The type of clone the pass finds. A sequence clone is a run of exact or renamed
+    /// copies, so it is Type-1/2 too.
+    public var cloneType: String {
+        switch self {
+        case .subtree, .sequence:
+            return "Type-1/2"
+
+        case .nearMiss:
+            return "Type-3 near-miss"
+        }
+    }
 }

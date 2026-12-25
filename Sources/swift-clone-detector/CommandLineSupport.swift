@@ -116,100 +116,100 @@ func reportSkippedGenerated(_ count: Int) {
     print("(\(count) generated file(s) skipped; pass --include-generated to scan them.)")
 }
 
-func report(_ classes: [CloneClass], fileCount: Int, nearMiss: Bool) {
-    let mixedPasses = Set(classes.map(\.pass)).count > 1
-    // A single-pass run keeps its established wording; a mixed one has no one type.
-    let label = mixedPasses ? "" : (nearMiss ? "Type-3 near-miss " : "Type-1/2 ")
+/// The type of clone a run of `passes` reports, to go before "clones", or nothing
+/// for several passes: each clone then has a label of its own.
+private func typeLabel(for passes: [DetectionPass]) -> String {
+    guard passes.count == 1, let pass = passes.first else {
+        return ""
+    }
+    return "\(pass.cloneType) "
+}
+
+/// The console report of the clone classes that `passes` found.
+func textReport(_ classes: [CloneClass], fileCount: Int, passes: [DetectionPass]) -> String {
+    let label = typeLabel(for: passes)
 
     guard !classes.isEmpty else {
-        print("No \(label)clones found across \(fileCount) file(s).")
-        return
+        return "No \(label)clones found across \(fileCount) file(s)."
     }
 
+    var lines: [String] = []
     var duplicatedLines = 0
     for (index, cloneClass) in classes.enumerated() {
         let first = cloneClass.instances[0]
         let lineSpan = first.endLine - first.startLine + 1
         duplicatedLines += lineSpan * (cloneClass.instances.count - 1)
 
-        var headline = "Clone #\(index + 1) — \(cloneClass.instances.count) instances, "
-            + "\(cloneClass.mass) nodes (~\(lineSpan) lines)"
-        if let similarity = cloneClass.similarity {
-            headline += ", \(Int((similarity * 100).rounded()))% similar"
-        }
-        // Only when passes ran together: otherwise the run's own header says it.
-        if mixedPasses {
-            headline += " [\(cloneClass.pass.label)]"
-        }
-
-        print("")
-        print("\(headline):")
-        for instance in cloneClass.instances {
-            print("  \(instance.path):\(instance.startLine)-\(instance.endLine)")
-        }
+        lines += [
+            "",
+            "Clone #\(index + 1) — \(cloneClass.instances.count) instances, "
+                + "\(cloneClass.mass) nodes (~\(lineSpan) lines)"
+                + "\(closingNote(for: cloneClass, passes: passes)):",
+        ]
+        lines += cloneClass.instances.map { "  \($0.path):\($0.startLine)-\($0.endLine)" }
     }
 
-    print("")
-    print("Found \(classes.count) \(label)clone class(es) across \(fileCount) file(s); "
-        + "~\(duplicatedLines) duplicated line(s).")
-    if mixedPasses {
+    lines += [
+        "",
+        "Found \(classes.count) \(label)clone class(es) across \(fileCount) file(s); "
+            + "~\(duplicatedLines) duplicated line(s).",
+    ]
+    if passes.count > 1 {
         let byPass = DetectionPass.allCases
             .map { pass in (pass, classes.filter { $0.pass == pass }.count) }
             .filter { $0.1 > 0 }
             .map { "\($0.1) \($0.0.label)" }
-        print("  " + byPass.joined(separator: ", ") + " — each pass sees shapes the others cannot.")
+        lines.append("  " + byPass.joined(separator: ", ") + " — each pass sees shapes the others cannot.")
     }
+    return lines.joined(separator: "\n")
 }
 
-func reportCrossProject(
+/// The console report of the cross-project clones that `passes` found.
+func textReportCrossProject(
     _ clones: [CrossProjectClone],
     roots: [ProjectRoot],
     fileCount: Int,
-    nearMiss: Bool
-) {
-    let label = nearMiss ? "Type-3 near-miss" : "Type-1/2"
+    passes: [DetectionPass]
+) -> String {
+    let label = typeLabel(for: passes)
     let sharedNames = roots.filter(\.isShared).map(\.name)
     let sharedLabel = sharedNames.isEmpty ? "the shared package" : sharedNames.joined(separator: ", ")
 
     guard !clones.isEmpty else {
-        print("No cross-project \(label) clones found across \(fileCount) file(s) "
-            + "in \(roots.count) project(s).")
-        return
+        return "No cross-project \(label)clones found across \(fileCount) file(s) "
+            + "in \(roots.count) project(s)."
     }
 
     let hoist = clones.filter { $0.kind == .hoistCandidate }
     let copied = clones.filter { $0.kind == .duplicatedFromShared }
+    var lines: [String] = []
 
     if !hoist.isEmpty {
-        print("")
-        print("HOIST CANDIDATES — duplicated across consumers, extract into \(sharedLabel):")
-        printGroup(hoist)
+        lines += ["", "HOIST CANDIDATES — duplicated across consumers, extract into \(sharedLabel):"]
+        lines += groupLines(hoist, passes: passes)
     }
 
     if !copied.isEmpty {
-        print("")
-        print("DUPLICATED FROM SHARED — a consumer re-copied \(sharedLabel); import it instead:")
-        printGroup(copied)
+        lines += ["", "DUPLICATED FROM SHARED — a consumer re-copied \(sharedLabel); import it instead:"]
+        lines += groupLines(copied, passes: passes)
     }
 
-    print("")
-    print("Found \(clones.count) cross-project \(label) clone class(es): "
-        + "\(hoist.count) to hoist, \(copied.count) re-copied from shared.")
+    lines += [
+        "",
+        "Found \(clones.count) cross-project \(label)clone class(es): "
+            + "\(hoist.count) to hoist, \(copied.count) re-copied from shared.",
+    ]
+    return lines.joined(separator: "\n")
 }
 
-private func printGroup(_ clones: [CrossProjectClone]) {
-    for (offset, clone) in clones.enumerated() {
+private func groupLines(_ clones: [CrossProjectClone], passes: [DetectionPass]) -> [String] {
+    clones.enumerated().flatMap { offset, clone in
         let cloneClass = clone.cloneClass
         let first = cloneClass.instances[0]
         let lineSpan = first.endLine - first.startLine + 1
-        var headline = "  #\(offset + 1) — \(cloneClass.instances.count) instances, "
+        let headline = "  #\(offset + 1) — \(cloneClass.instances.count) instances, "
             + "\(cloneClass.mass) nodes (~\(lineSpan) lines), in \(clone.projects.joined(separator: " + "))"
-        if let similarity = cloneClass.similarity {
-            headline += ", \(Int((similarity * 100).rounded()))% similar"
-        }
-        print(headline)
-        for instance in cloneClass.instances {
-            print("      \(instance.path):\(instance.startLine)-\(instance.endLine)")
-        }
+            + closingNote(for: cloneClass, passes: passes)
+        return [headline] + cloneClass.instances.map { "      \($0.path):\($0.startLine)-\($0.endLine)" }
     }
 }
