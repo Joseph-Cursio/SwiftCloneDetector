@@ -194,9 +194,7 @@ public struct NearMissFinder {
         var result: [CloneClass] = []
 
         for cluster in ordered {
-            let memberIndices = withoutSelfOverlap(cluster, fragments: fragments)
-            let members = memberIndices.map { fragments[$0] }
-            guard members.count >= Self.minimumClusterSize else { continue }
+            let members = cluster.map { fragments[$0] }
             if members.allSatisfy({ claimed.covers($0.span) }) { continue }
 
             for member in members {
@@ -208,43 +206,11 @@ public struct NearMissFinder {
                 mass: members.map(\.span.mass).max() ?? 0,
                 instances: instances,
                 codeHashes: members.map { Structure.codeHash(of: [$0.span.node]) },
-                similarity: minimumPairwiseSimilarity(memberIndices, scoring: scoring),
+                similarity: minimumPairwiseSimilarity(cluster, scoring: scoring),
                 pass: .nearMiss
             ))
         }
         return result
-    }
-
-    /// Members that are not contained inside another member of the *same* cluster.
-    ///
-    /// The subsumption above is cross-cluster: it drops a cluster whose members all sit inside
-    /// ranges a larger clone already claimed. It says nothing about two members of one cluster
-    /// overlapping each other, and they can — a fragment and its own parent land together when
-    /// the parent adds only a wrapper that near-miss similarity tolerates:
-    ///
-    /// ```
-    /// Clone #2 — 2 instances, 97% similar:
-    ///   MLXBackend.swift:304-334
-    ///   MLXBackend.swift:303-335
-    /// ```
-    ///
-    /// The difference is `while !buffer.isEmpty {` and its closing brace. That is one region
-    /// matched against itself at two granularities, not a copy of anything, and it is worse than
-    /// noise: it inflates the duplicated-line total (which counts every instance) to the point of
-    /// meaninglessness — 63,141 lines reported against a 66,469-line project, 95% duplication.
-    ///
-    /// Keeps the largest, which is the reading a caller wants: the outer fragment is where the
-    /// duplication would have to be resolved if it were real.
-    ///
-    /// Containment is *strict*, so two members with identical ranges in one file do not remove
-    /// each other and leave the cluster empty.
-    private func withoutSelfOverlap(_ members: [Int], fragments: [Fragment]) -> [Int] {
-        members.filter { index in
-            let candidate = fragments[index]
-            return !members.contains { otherIndex in
-                candidate.span.range.isStrictlyContained(in: fragments[otherIndex].span.range)
-            }
-        }
     }
 
     private func minimumPairwiseSimilarity(_ members: [Int], scoring: FragmentScoring) -> Double {

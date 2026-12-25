@@ -204,7 +204,7 @@ struct NearMissFinderTests {
         }
     }
 
-    // Dropping the self-overlap is not only noise removal: the bogus whole-function
+    // Keeping a fragment from the one around it is not only noise removal: the bogus whole-function
     // class used to claim the range and subsume what was actually duplicated here.
     @Test("unmasks the real duplication the self-overlap was hiding")
     func reportsTheCaseArmsInstead() {

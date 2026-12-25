@@ -78,13 +78,14 @@ Deckard-style **characteristic vector** instead:
    memberwise init score 90% alike; copy-paste keeps most of its names even when
    a few locals change. The check holds for every pair in a class, as the
    similarity threshold does.
-6. **Drop self-overlap** — a fragment's own parent is also a fragment, and where
-   the parent adds only a wrapper (`while`, `do`, `Task { }` around one big
-   statement) the two are similar enough to cluster together. Members contained
-   inside another member of the *same* cluster are discarded, keeping the
-   largest. Type-1/2 needs no such step: a parent and child never share an exact
-   signature. Known gap: a fragment clustered with its own parent isn't compared
-   further, so its near copy elsewhere can go unreported.
+6. **Keep code apart from the code around it** — a fragment's own parent is also a
+   fragment, and where the parent adds only a wrapper (`while`, `do`, `Task { }`
+   around one big statement) the two are similar enough to cluster together. Two
+   fragments with code in common never share a class. Nor does a statement share one
+   with a different construct that holds a copy of it: a `do` goes with the `do` in
+   another function, not with that function. (An exact copy counts only if there is
+   a near one too, as it makes no near-miss class by itself.) Type-1/2 needs no such
+   step: a parent and child never share an exact signature.
 7. Subsume nested clusters, same as above, and report each class with its
    minimum pairwise similarity.
 
