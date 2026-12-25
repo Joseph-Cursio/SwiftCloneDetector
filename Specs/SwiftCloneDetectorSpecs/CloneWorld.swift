@@ -31,8 +31,8 @@ final class CloneWorld {
         /// The clones it reports with their projects, or nil for a scan without
         /// --cross-project.
         let crossProject: [CrossProjectClone]?
-        /// Whether the report would call every clone a near miss.
-        let nearMiss: Bool
+        /// The passes that ran.
+        let passes: [DetectionPass]
     }
 
     /// The text of the one file a scenario about a single file gives.
@@ -164,7 +164,7 @@ final class CloneWorld {
             reported: split.new,
             suppressed: baseline == nil ? nil : split.known.count,
             crossProject: crossProject,
-            nearMiss: command.reportsNearMiss
+            passes: command.passes
         )
     }
 

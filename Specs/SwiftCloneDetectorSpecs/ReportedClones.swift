@@ -34,7 +34,7 @@ enum ReportedClones {
     }
 
     struct JSONClone: Decodable {
-        let pass: String?
+        let pass: String
         let instances: [JSONInstance]
     }
 
@@ -79,20 +79,20 @@ enum ReportedClones {
         let uri: String
     }
 
-    /// Each clone's `pass`, empty if the report gives none, and its places.
+    /// Each clone's `pass`, and its places.
     static func inJSON(of scan: CloneWorld.Scan) throws -> [[String]] {
         try requireOneProject(scan)
-        let text = jsonReport(scan.reported, fileCount: scan.files.count, nearMiss: scan.nearMiss)
+        let text = jsonReport(scan.reported, fileCount: scan.files.count, passes: scan.passes)
         let report = try JSONDecoder().decode(JSONReport.self, from: Data(text.utf8))
         return report.clones.map { clone in
-            [clone.pass ?? "", CloneTable.places(clone.instances.map { $0.region.instance(in: $0.path) })]
+            [clone.pass, CloneTable.places(clone.instances.map { $0.region.instance(in: $0.path) })]
         }
     }
 
     /// The rule each clone is filed under, and its places.
     static func inSARIF(of scan: CloneWorld.Scan) throws -> [[String]] {
         try requireOneProject(scan)
-        let text = sarifReport(scan.reported, nearMiss: scan.nearMiss)
+        let text = sarifReport(scan.reported, passes: scan.passes)
         let report = try JSONDecoder().decode(SARIFReport.self, from: Data(text.utf8))
         return report.runs.flatMap(\.results).map { result in
             let places = result.locations.map(\.physicalLocation)

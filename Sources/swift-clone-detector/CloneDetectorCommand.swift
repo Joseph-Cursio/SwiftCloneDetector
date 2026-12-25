@@ -209,12 +209,6 @@ struct CloneDetectorCommand: ParsableCommand {
         return paths.isEmpty ? ["."] : paths
     }
 
-    /// Whether the whole report is near-miss, which is only true when that is the
-    /// single pass. A mixed report labels each class instead.
-    var reportsNearMiss: Bool {
-        passes == [.nearMiss]
-    }
-
     func validate() throws {
         guard minMass >= kMinMassFloor else {
             throw ValidationError("--min-mass must be at least \(kMinMassFloor).")

@@ -163,10 +163,4 @@ struct CommandParsingTests {
     func allSelectsEveryPass() throws {
         #expect(try parse(["--all", "."]).passes == DetectionPass.allCases)
     }
-
-    @Test("a mixed run is not labelled near-miss")
-    func mixedRunIsNotNearMiss() throws {
-        #expect(try parse(["--type3", "."]).reportsNearMiss)
-        #expect(try parse(["--type3", "--sequence", "."]).reportsNearMiss == false)
-    }
 }
