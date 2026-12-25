@@ -241,10 +241,9 @@ Feature: --sequence finds a run of statements or members copied from one body to
       Then the clones reported are:
         | Cache.swift:2-3, Cache.swift:4-5 |
 
-    # The fifth statement hides the clone. It makes the longest run three statements, lines 2-4 and 4-6, which overlap,
-    # and the shorter run isn't tried instead. Lines 2-3 are still copied at 4-5, so should they still be reported?
-    @undecided
-    Scenario: Two runs side by side are lost when the pattern goes on for half a turn
+    # With the fifth statement, the longest run is three statements, lines 2-4 and 4-6. Those overlap, so they can't both
+    # be reported, and the shorter run inside them is.
+    Scenario: Two runs side by side are still found when the pattern goes on for half a turn
       Given the Swift file "Corner.swift":
         """swift
         func drawCorner(with pen: Pen) {
@@ -268,7 +267,8 @@ Feature: --sequence finds a run of statements or members copied from one body to
         }
         """
       And the project is scanned with the options "--sequence"
-      Then no clones are reported
+      Then the clones reported are:
+        | Corner.swift:2-3, Corner.swift:4-5 |
 
   Rule: One renaming holds for the whole run
 
@@ -315,11 +315,8 @@ Feature: --sequence finds a run of statements or members copied from one body to
 
   Rule: A copied run is found whatever is next to it
 
-    # Lines 3-5 are the same word for word, and --type1 reports them. The default, which should match all that --type1
-    # does and more, reports nothing: the log call next to them has the same structure in both files, so it is taken as
-    # part of the run. Its names don't fit the renaming, and then the whole run is dropped, not only that call. The
-    # README says --sequence catches a copied run of consecutive statements.
-    @wip
+    # The log call has the same structure in both files, but its names don't fit the renaming of the run, so it isn't part
+    # of it.
     Scenario Outline: A copied run next to a statement that only looks alike
       Given the Swift file "Checkout.swift":
         """swift

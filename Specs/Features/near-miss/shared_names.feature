@@ -218,6 +218,7 @@ Feature: Code of one shape is a near copy only if it names the same things, and 
       Then the clones reported are:
         | Cart.swift:2-3, Order.swift:2-3 |
 
+    # Then the four lines no longer share enough, and only the first three do.
     Scenario: The same names count for less in the runs --sequence finds
       Given the Swift file "Song.swift":
         """swift
@@ -257,12 +258,10 @@ Feature: Code of one shape is a near copy only if it names the same things, and 
         func team(id: String, name: String) {}
         """
       And the project is scanned with the options "--sequence --min-identifier-overlap 0.3"
-      Then no clones are reported
+      Then the clones reported are:
+        | Song.swift:2-4, User.swift:2-4 |
 
-    # The two copied lines are lost once the line after them has the same shape in both files. Only the longest run of
-    # one shape is checked, all three lines, and the third has too many names of its own. The README says that runs
-    # with too few names in common aren't reported, but these two lines have all of theirs in common.
-    @wip
+    # The third line fits the renaming, but it has too many names of its own for all three to be reported.
     Scenario: Copied lines are still reported when lines of one shape follow them
       Given the Swift file "Cart.swift":
         """swift

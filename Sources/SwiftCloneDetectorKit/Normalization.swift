@@ -62,26 +62,43 @@ public struct Normalization: Sendable {
     /// struct no longer collapse together. `mapping` holds the per-fragment
     /// assignment and must start empty for each fragment.
     func consistentText(for token: TokenSyntax, mapping: inout [String: Int]) -> String {
+        guard let category = renamedCategory(of: token) else {
+            return token.text
+        }
+        return placeholder(category, token.text, &mapping)
+    }
+
+    /// What `token` is told apart by if a copy may rename it: the same key for the
+    /// same name or literal, and nil for a token that is compared as it is.
+    func renamedKey(for token: TokenSyntax) -> String? {
+        renamedCategory(of: token).map { key($0, token.text) }
+    }
+
+    private func renamedCategory(of token: TokenSyntax) -> String? {
         switch token.tokenKind {
         case .identifier:
-            return renameIdentifiers ? placeholder("ID", token.text, &mapping) : token.text
+            return renameIdentifiers ? "ID" : nil
 
         case .integerLiteral, .floatLiteral:
-            return renameLiterals ? placeholder("NUM", token.text, &mapping) : token.text
+            return renameLiterals ? "NUM" : nil
 
         case .stringSegment:
-            return renameLiterals ? placeholder("STR", token.text, &mapping) : token.text
+            return renameLiterals ? "STR" : nil
 
         default:
-            return token.text
+            return nil
         }
     }
 
+    // The category keeps an identifier and a literal that share text apart.
+    private func key(_ category: String, _ text: String) -> String {
+        "\(category):\(text)"
+    }
+
     // Assign a stable, fragment-relative index to each distinct (category, text)
-    // pair by order of first appearance. The category prefix keeps an identifier
-    // and a literal that happen to share text from colliding.
+    // pair by order of first appearance.
     private func placeholder(_ category: String, _ text: String, _ mapping: inout [String: Int]) -> String {
-        let key = "\(category):\(text)"
+        let key = key(category, text)
         if let index = mapping[key] {
             return "$\(category)\(index)"
         }
