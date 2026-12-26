@@ -316,7 +316,7 @@ struct IntegrationTests {
             "Generated/Gen.swift": kDupTwo,
             ".build/Vendor.swift": kDupOne,
         ]) { root in
-            // Build artifacts are always skipped, with or without --exclude.
+            // Build artifacts under the path are skipped, with or without --exclude.
             let all = loadSwiftFiles(paths: [root.path], excluding: [])
             #expect(all.map(basename).sorted() == ["Foo.swift", "FooTests.swift", "Gen.swift"])
 
