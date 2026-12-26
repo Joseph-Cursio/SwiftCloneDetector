@@ -39,8 +39,10 @@ SwiftPM package; depends on swift-syntax (parsing) and swift-argument-parser
 4. **Subsume** — report the largest clone in a nest and drop a sub-clone whose
    every copy is inside a larger reported clone, so a duplicated function is
    reported once, not once per nested loop. A sub-clone with a copy anywhere else
-   is reported too, with all of its copies. Known exception: a function copied both
-   inside and outside a type is reported twice.
+   is reported too, with all of its copies. A class is also dropped if another has all
+   of its copies and more. When a function is copied both inside and outside types, the
+   copies outside match each other twice, as functions and as statements of their files,
+   and only the class with every copy is reported.
 
 ### Type-3 — near-miss clustering (`NearMissFinder`)
 
@@ -107,7 +109,8 @@ found it, because "exact" and "87% similar" are different claims.
 A class whose every copy is inside a larger reported one is dropped, but merging
 never lets a weaker claim hide a stronger one — exact, then sequence, then
 near-miss. So a near-miss class does not subsume an exact match it happens to
-contain.
+contain. A class with only some of the copies of another is dropped too, unless it
+makes the stronger claim.
 
 **No single pass finds everything.** Duplication spanning more than one
 declaration — two classes sharing a run of stored properties and a method — is

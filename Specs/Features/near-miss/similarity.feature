@@ -534,6 +534,115 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
       Then the clones reported are:
         | Write.swift:3-6, Write.swift:10-13, Write.swift:20-23 |
 
+  Rule: A clone with only some of the copies of another isn't reported
+
+    # Outside a type, each function is also a statement of its file. As statements, the two in Cart.swift and
+    # Order.swift score 98%, but they are only two of the three copies.
+    Scenario: A function with near copies both inside and outside a type is one clone
+      Given the Swift file "Cart.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            log(sum)
+            return sum
+        }
+        """
+      And the Swift file "Order.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            print(sum, prices)
+            return sum
+        }
+        """
+      And the Swift file "Report.swift":
+        """swift
+        struct Report {
+            let title: String
+            let names: [String: Int]
+            var isEmpty = true
+
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                return sum
+            }
+        }
+        """
+      When the project is scanned with the options "--type3"
+      Then the clones reported are:
+        | Cart.swift:1-8, Order.swift:1-8, Report.swift:6-12 |
+
+    Scenario: All the near copies are listed though those inside types are in a larger clone
+      Given the Swift file "Cart.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            send(sum + 1)
+            return sum
+        }
+        """
+      And the Swift file "Order.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            post(sum, prices, 2)
+            return sum
+        }
+        """
+      And the Swift file "Refund.swift":
+        """swift
+        struct Refund {
+            let title: String
+            let names: [String: Int]
+            var isEmpty = true
+
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                log(sum)
+                return sum
+            }
+        }
+        """
+      And the Swift file "Report.swift":
+        """swift
+        struct Report {
+            let title: String
+            let names: [String: Int]
+            var isEmpty = true
+
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                print(sum, prices)
+                return sum
+            }
+        }
+        """
+      When the project is scanned with the options "--type3"
+      Then the clones reported are:
+        | Refund.swift:1-14, Report.swift:1-14                                  |
+        | Cart.swift:1-8, Order.swift:1-8, Refund.swift:6-13, Report.swift:6-13 |
+
   Rule: Exact and renamed copies aren't near copies
 
     Scenario Outline: A copy that the default pass reports

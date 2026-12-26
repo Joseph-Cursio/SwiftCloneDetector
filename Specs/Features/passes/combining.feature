@@ -256,6 +256,81 @@ Feature: Naming several passes runs them all, and a weaker finding never hides a
         | pass     | instances                         |
         | sequence | Cart.swift:2-10, Order.swift:3-11 |
 
+    # As a function, the one in Cart.swift is an exact copy of Order.swift's, and a near copy of the other two. The
+    # exact clones are no smaller than the near-miss one, and together have all of its copies, but neither says that
+    # the four are alike.
+    Scenario: Exact clones of two copies each don't hide that all four are near copies
+      Given the Swift file "Cart.swift":
+        """swift
+        struct Cart {
+            let title: String
+            let id: Int
+            let owner: String
+            let isPaid: Bool
+            let colors: [Color]
+
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                log(sum)
+                show(sum, prices)
+                return sum
+            }
+        }
+        """
+      And the Swift file "Order.swift":
+        """swift
+        func total(of prices: [Int]) -> Int {
+            var sum = 0
+            for price in prices {
+                sum += price
+            }
+            log(sum)
+            show(sum, prices)
+            return sum
+        }
+        """
+      And the Swift file "Refund.swift":
+        """swift
+        struct Refund {
+            let names: [String: Int]
+            var isEmpty = true
+
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                log(sum)
+                return sum
+            }
+        }
+        """
+      And the Swift file "Report.swift":
+        """swift
+        struct Report {
+            let names: [String: Int]
+            var isEmpty = true
+
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                log(sum)
+                return sum
+            }
+        }
+        """
+      When the project is scanned with the options "--all"
+      Then the passes that found the clones are:
+        | pass      | instances                                                              |
+        | exact     | Refund.swift:1-13, Report.swift:1-13                                   |
+        | near-miss | Cart.swift:8-16, Order.swift:1-9, Refund.swift:5-12, Report.swift:5-12 |
+        | exact     | Cart.swift:8-16, Order.swift:1-9                                       |
+
   Rule: A clone is left out only if every copy of it is inside a clone that is reported
 
     Background:

@@ -85,8 +85,9 @@ public struct CloneFinder {
         // Report the largest clones first and drop sub-clones already covered by
         // a larger reported clone. Every member of a class is structurally
         // identical, so any one of them carries the class's mass.
-        let ordered = classes
-            .map { (order: CloneOrder(spans: $0.map(\.span)), group: $0) }
+        let ordered = ClaimedRanges
+            .withoutPartial(classes, ranges: { $0.map(\.span.range) }, mass: { $0[0].span.mass })
+            .map { (order: CloneOrder(spans: $0.cloneClass.map(\.span)), group: $0.cloneClass) }
             .sorted { $0.order < $1.order }
             .map(\.group)
         return subsume(ordered, parsed: parsed)

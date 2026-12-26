@@ -114,4 +114,34 @@ struct CloneClassMergeTests {
         #expect(forward.count == backward.count)
         #expect(forward.map(\.instances[0].startLine) == backward.map(\.instances[0].startLine))
     }
+
+    // It stands for a class of 101, which would have gone before the exact ones.
+    @Test("a class is merged by its merging mass, and keeps its own")
+    func mergingMass() {
+        let copies = ["a.swift", "b.swift", "c.swift", "d.swift"].map { range($0, 1, 9) }
+        let first = cloneClass(.subtree, mass: 100, Array(copies.prefix(2)))
+        let second = cloneClass(.subtree, mass: 100, Array(copies.suffix(2)))
+        var near = cloneClass(.nearMiss, mass: 100, copies)
+        #expect(CloneClass.merged([near, first, second]).map(\.pass) == [.subtree, .subtree])
+        near.mergingMass = 101
+        let merged = CloneClass.merged([first, second, near])
+        #expect(merged.map(\.pass) == [.nearMiss, .subtree, .subtree])
+        #expect(merged.map(\.mass) == [100, 100, 100])
+    }
+
+    @Test("a class with only some of the copies of one that claims as much is dropped, though it is larger")
+    func dropsPartial() {
+        let copies = ["a.swift", "b.swift", "c.swift"].map { range($0, 1, 9) }
+        let exact = cloneClass(.subtree, mass: 100, copies)
+        let near = cloneClass(.nearMiss, mass: 101, Array(copies.prefix(2)))
+        #expect(CloneClass.merged([near, exact]).map(\.pass) == [.subtree])
+    }
+
+    @Test("a class with only some of the copies of a weaker one is kept")
+    func keepsStrongerPartial() {
+        let copies = ["a.swift", "b.swift", "c.swift"].map { range($0, 1, 9) }
+        let exact = cloneClass(.subtree, mass: 100, Array(copies.prefix(2)))
+        let near = cloneClass(.nearMiss, mass: 101, copies)
+        #expect(CloneClass.merged([exact, near]).map(\.pass) == [.nearMiss, .subtree])
+    }
 }

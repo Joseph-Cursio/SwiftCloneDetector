@@ -53,8 +53,8 @@ struct CloneOrderTests {
     }
 
     // The method is one node larger than the first function, and so is the statement
-    // that holds that one. Without a rule for it, about every second run reported the
-    // two functions a second time, as statements.
+    // that holds that one. The two statements have only some of the copies the three
+    // functions have, so they are dropped before the order matters.
     @Test("near copies in and out of a type that tie are one clone")
     func tiedNearCopies() {
         func save(_ total: String) -> String {
