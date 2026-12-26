@@ -178,9 +178,12 @@ that several paths lead to, or a symbolic link, is scanned once. It is named by 
 own folder and not by a link to it, then by the deepest of the paths, then by the
 first.
 
-Build directories (`.build*`, `.swiftpm`, `DerivedData`, `.git`) are always
-skipped. Use `--exclude GLOB` (repeatable) to skip your own files — generated
-code, test scaffolding, fixtures. A glob matches a file's full path or its bare
+Build directories (`.build*`, `.swiftpm`, `DerivedData`, `.git`) are skipped
+wherever they are under a path you give. The path itself is scanned even if it is a
+build directory or is in one: `.build/checkouts` scans your dependencies.
+
+Use `--exclude GLOB` (repeatable) to skip your own files — generated code, test
+scaffolding, fixtures. A glob matches a file's full path or its bare
 name, and `*` spans directory separators, so both `--exclude '*Tests.swift'` and
 `--exclude '*/Generated/*'` work. A file with several names, through links or
 overlapping paths, is skipped only if each of them matches. For example:

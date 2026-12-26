@@ -1,6 +1,6 @@
 Feature: --exclude drops the files whose path or name matches a glob
   Use it for your own files that aren't worth deduplicating, such as tests and fixtures. Build directories are skipped
-  without being asked.
+  without being asked, unless one is the path to scan.
 
   Rule: A glob is tried against the whole path and against the bare file name
 
@@ -108,10 +108,27 @@ Feature: --exclude drops the files whose path or name matches a glob
         | Sources/Cart.swift        |
         | build/Cart.swift          |
 
-    # The README says build directories are always skipped. Only what is under the path given is checked, not the path
-    # itself.
-    @undecided
-    Scenario: A build directory that is itself the path to scan is scanned
-      When the path ".build/checkouts" is scanned
+  Rule: A path given is scanned, though it is a build directory or is in one
+
+    Naming it is asking for it. Only what is under the path is checked, so a build directory further down is skipped.
+
+    Background:
+      Given the Swift files:
+        | Sources/Cart.swift                    |
+        | .build/checkouts/Lib/Lib.swift        |
+        | .build/checkouts/Lib/.build/Dep.swift |
+
+    Scenario Outline: A folder is searched, but for the build directories in it
+      When the path "<path>" is scanned
       Then the files scanned are:
         | .build/checkouts/Lib/Lib.swift |
+
+      Examples:
+        | path             |
+        | .build           |
+        | .build/checkouts |
+
+    Scenario: A file is scanned
+      When the path ".build/checkouts/Lib/.build/Dep.swift" is scanned
+      Then the files scanned are:
+        | .build/checkouts/Lib/.build/Dep.swift |
