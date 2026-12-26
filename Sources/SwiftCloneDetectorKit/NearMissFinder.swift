@@ -185,15 +185,18 @@ public struct NearMissFinder {
     ) -> [CloneClass] {
         // Largest clones first, so nested sub-clones get subsumed. A near-miss
         // cluster's members differ in size, so the largest one sets its mass.
-        let ordered = clusters
-            .map { cluster in (order: CloneOrder(spans: cluster.map { fragments[$0].span }), cluster: cluster) }
+        func spans(_ cluster: [Int]) -> [FragmentSpan] { cluster.map { fragments[$0].span } }
+        func mass(_ cluster: [Int]) -> Int { spans(cluster).map(\.mass).max() ?? 0 }
+        let ordered = ClaimedRanges
+            .withoutPartial(clusters, ranges: { spans($0).map(\.range) }, mass: mass)
+            .map { (order: CloneOrder(spans: spans($0.cloneClass)), found: $0) }
             .sorted { $0.order < $1.order }
-            .map(\.cluster)
+            .map(\.found)
 
         var claimed = ClaimedRanges()
         var result: [CloneClass] = []
 
-        for cluster in ordered {
+        for (largestMass, cluster) in ordered {
             let members = cluster.map { fragments[$0] }
             if members.allSatisfy({ claimed.covers($0.span) }) { continue }
 
@@ -202,13 +205,15 @@ public struct NearMissFinder {
             }
 
             let instances = members.map { $0.span.cloneInstance(in: parsed[$0.span.fileIndex]) }
-            result.append(CloneClass(
-                mass: members.map(\.span.mass).max() ?? 0,
+            var cloneClass = CloneClass(
+                mass: mass(cluster),
                 instances: instances,
                 codeHashes: members.map { Structure.codeHash(of: [$0.span.node]) },
                 similarity: minimumPairwiseSimilarity(cluster, scoring: scoring),
                 pass: .nearMiss
-            ))
+            )
+            cloneClass.mergingMass = largestMass
+            result.append(cloneClass)
         }
         return result
     }

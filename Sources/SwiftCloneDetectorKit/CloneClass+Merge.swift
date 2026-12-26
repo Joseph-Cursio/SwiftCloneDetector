@@ -28,19 +28,20 @@
 // be bigger is the wrong trade in every direction.
 // Where a class sorts in the merged report.
 //
-// Mass descends, then the pass making the stronger claim goes first. The third
-// key is what makes the order *total*. `sorted` is not stable, so two classes of
-// equal mass from the same pass would otherwise land in an arbitrary order — and
-// because the subsumption below claims line ranges in report order, whichever
-// came first would survive and the other be dropped as covered. That is the
-// hazard `CloneOrder` settles inside a pass, restated over the public type this
-// step works on, which carries paths and line numbers rather than byte offsets.
+// Mass descends, by `CloneClass.mergingMass`, then the pass making the stronger
+// claim goes first. The third key is what makes the order *total*. `sorted` is
+// not stable, so two classes of equal mass from the same pass would otherwise
+// land in an arbitrary order — and because the subsumption below claims line
+// ranges in report order, whichever came first would survive and the other be
+// dropped as covered. That is the hazard `CloneOrder` settles inside a pass,
+// restated over the public type this step works on, which carries paths and line
+// numbers rather than byte offsets.
 //
 // Two classes that share all of that are from one pass, which has put them in
 // order. So the last key is the place a class has among those given.
 private struct MergeOrder: Comparable {
     /// Position of one instance in source order, the ascending tie-break.
-    struct Position: Comparable {
+    struct Position: Comparable, Hashable {
         let path: String
         let startLine: Int
         let startColumn: Int
@@ -67,7 +68,7 @@ private struct MergeOrder: Comparable {
     let place: Int
 
     init(_ cloneClass: CloneClass, place: Int) {
-        mass = cloneClass.mass
+        mass = cloneClass.mergingMass
         specificity = cloneClass.pass.specificity
         earliest = cloneClass.instances.map(Position.init).min()
         self.place = place
@@ -96,9 +97,22 @@ private struct MergeOrder: Comparable {
 
 public extension CloneClass {
     /// Merge clone classes found by different passes into one report, dropping a
-    /// class whose every instance already sits inside a larger reported one.
+    /// class whose every instance already sits inside a larger reported one, and one
+    /// that has only some of the copies of a class that claims as much.
     static func merged(_ classes: [CloneClass]) -> [CloneClass] {
-        let ordered = classes
+        // A class with only some of the copies of another says nothing that one doesn't,
+        // unless it makes the stronger claim.
+        func claimsAsMuch(_ whole: CloneClass, _ partial: CloneClass) -> Bool {
+            whole.pass.specificity <= partial.pass.specificity
+        }
+        let whole = ClaimedRanges.withoutPartial(
+            classes,
+            ranges: { $0.instances.map(MergeOrder.Position.init) },
+            mass: \.mass,
+            canReplace: claimsAsMuch
+        )
+        let ordered = whole
+            .map(\.cloneClass)
             .enumerated()
             .map { (order: MergeOrder($1, place: $0), cloneClass: $1) }
             .sorted { $0.order < $1.order }

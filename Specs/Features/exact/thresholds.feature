@@ -376,9 +376,8 @@ Feature: A clone has to be large enough to be worth reporting
         | Invoice.swift:1-7, Report.swift:1-7 |
         | Cart.swift:1-7, Order.swift:1-7     |
 
-    # The function is reported twice: first the two copies outside a type, and then all three. The README says a
-    # duplicated function is reported once.
-    @wip
+    # Outside a type, the function is also a statement of its file. The two statements match, but they are only two of
+    # the three copies.
     Scenario: A function with copies both inside and outside a type is one clone
       Given the Swift file "Report.swift":
         """swift
@@ -395,3 +394,77 @@ Feature: A clone has to be large enough to be worth reporting
       When the project is scanned
       Then the clones reported are:
         | Cart.swift:1-7, Order.swift:1-7, Report.swift:2-8 |
+
+    Scenario: All the copies are listed though those inside types are in a larger clone
+      Given the Swift file "Report.swift":
+        """swift
+        struct Report {
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                return sum
+            }
+        }
+        """
+      And the Swift file "Refund.swift":
+        """swift
+        struct Refund {
+            func total(of prices: [Int]) -> Int {
+                var sum = 0
+                for price in prices {
+                    sum += price
+                }
+                return sum
+            }
+        }
+        """
+      When the project is scanned
+      Then the clones reported are:
+        | Refund.swift:1-9, Report.swift:1-9                                    |
+        | Cart.swift:1-7, Order.swift:1-7, Refund.swift:2-8, Report.swift:2-8 |
+
+    Scenario: An if statement copied as a value is one clone
+      Given the Swift file "Cart.swift":
+        """swift
+        func check(_ count: Int) {
+            start()
+            if count > limit {
+                log(count, limit)
+                total = count - limit
+            } else {
+                log(limit)
+                total = limit * 2
+            }
+        }
+        """
+      And the Swift file "Order.swift":
+        """swift
+        func order(count: Int, name: String) {
+            if count > limit {
+                log(count, limit)
+                total = count - limit
+            } else {
+                log(limit)
+                total = limit * 2
+            }
+            stop(name, name)
+        }
+        """
+      And the Swift file "Report.swift":
+        """swift
+        func report(count: Int) -> Int {
+            let value = if count > limit {
+                log(count, limit)
+                total = count - limit
+            } else {
+                log(limit)
+                total = limit * 2
+            }
+            return value
+        }
+        """
+      When the project is scanned
+      Then the clones reported are:
+        | Cart.swift:3-9, Order.swift:2-8, Report.swift:2-8 |

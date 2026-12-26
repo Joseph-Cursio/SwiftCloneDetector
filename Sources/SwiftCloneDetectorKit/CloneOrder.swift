@@ -21,9 +21,9 @@
 /// Two near-miss classes can still share both. A function at the top of a file is a
 /// fragment, and so is the statement that holds it, with the same range: its copies
 /// can be in one class as functions and in another as statements. Then the class with
-/// more copies goes first, as it covers the other. Last comes the size of the earliest
-/// fragment, which makes this a total order: fragments of one range are nested, so
-/// their sizes differ, and a pass puts each in one class at most.
+/// more copies goes first. Last comes the size of the earliest fragment, which makes
+/// this a total order: fragments of one range are nested, so their sizes differ, and a
+/// pass puts each in one class at most.
 struct CloneOrder: Comparable {
     /// Size of the class in AST nodes; the primary, descending key.
     let mass: Int

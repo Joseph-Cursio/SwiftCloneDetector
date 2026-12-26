@@ -23,6 +23,11 @@ public struct CloneClass: Sendable {
     /// A hash of the code of each copy, in ascending order. What things are named and the
     /// values of numbers and strings don't change it. They are all the same but for a near-miss clone.
     public let codeHashes: [UInt64]
+    /// The size to sort by when passes are merged: the mass, or for a near-miss class the
+    /// mass of a larger one with only some of these copies, which it is reported instead
+    /// of. That one would go before an exact class that is as large as this one, and
+    /// could hide it. An exact class keeps its place, as it could hide a near-miss class.
+    var mergingMass: Int
 
     public init(
         mass: Int,
@@ -36,5 +41,6 @@ public struct CloneClass: Sendable {
         self.codeHashes = codeHashes.sorted()
         self.similarity = similarity
         self.pass = pass
+        self.mergingMass = mass
     }
 }
