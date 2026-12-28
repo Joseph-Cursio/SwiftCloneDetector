@@ -172,6 +172,7 @@ Feature: Code of one shape is a near copy only if it names the same things, and 
     # 4 names of 11 is more than 0.3. But the two files themselves count, so in a scan of just these two a name they
     # have in common is in every file, and counts for less than any other. --help says "share of distinct identifiers",
     # and nothing of weights. Should the pair's own files count?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/49
     @undecided
     Scenario: In a project of two files, the names they have in common count for least
       When the project is scanned with the options "--type3 --min-identifier-overlap 0.3"

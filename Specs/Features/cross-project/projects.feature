@@ -101,6 +101,7 @@ Feature: --cross-project reports the clones that span two projects or more
 
     # The report says "a consumer re-copied" it, and to import it instead, but no consumer has it. Is it worth
     # reporting, and if so, in a group of its own?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/43
     @undecided
     Scenario: A clone that only shared projects have is reported as a consumer's copy
       When the command "swift-clone-detector --cross-project --shared App1 --shared App2" is run
@@ -109,6 +110,7 @@ Feature: --cross-project reports the clones that span two projects or more
         | duplicated from shared | App1 + App2 | App1/Cart.swift:1-4, App2/Cart.swift:1-4 |
 
     # The option does nothing here: Library isn't scanned, and nothing says so. Should it be a usage error?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/44
     @undecided
     Scenario: --shared without --cross-project is ignored
       Given the Swift file "Library/Fee.swift":

@@ -193,6 +193,7 @@ Feature: A clone has to be large enough to be worth reporting
 
     # Spacing doesn't matter to whether code is a copy, but each copy's own lines are counted, so C.swift is left out
     # without a word. Should one copy that is long enough be enough for all of them to be listed?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/47
     @undecided
     Scenario: A copy written on fewer lines than the minimum is left out of the clone
       Given the Swift file "A.swift":
@@ -349,6 +350,7 @@ Feature: A clone has to be large enough to be worth reporting
 
     # One more copy than in the scenario above, and the loop is no longer reported: each copy is inside a larger clone,
     # but not the same one, so nothing says that the loop is in all four files. Should it be reported?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/48
     @undecided
     Scenario: A loop that two different clones share isn't reported
       Given the Swift file "Report.swift":

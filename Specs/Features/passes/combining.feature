@@ -154,6 +154,7 @@ Feature: Naming several passes runs them all, and a weaker finding never hides a
 
     # The help says --type1 is to "Match exact clones only", but it changes nothing for --type3. So a renamed copy isn't
     # reported until it has another change as well. Should --type3 tell names apart under --type1?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/53
     @undecided
     Scenario: A renamed copy is reported under --type1 --type3 once a statement is added to it
       Given the Swift file "Fee.swift":
@@ -384,6 +385,7 @@ Feature: Naming several passes runs them all, and a weaker finding never hides a
 
     # All four files have the three lines the scenario above reports, and nothing says that the two pairs share them.
     # Should a clone be left out when its copies are inside different ones?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/48
     @undecided
     Scenario: With that function copied too, what the two pairs share isn't reported
       Given the Swift file "Footer.swift":
