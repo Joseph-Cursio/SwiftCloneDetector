@@ -221,7 +221,7 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
         | A.swift:1-8, B.swift:1-11, C.swift:1-15 |
 
     # Each copy goes in one clone, and the largest is placed first. So B goes with C, and nothing says that A is a near
-    # copy of B. The README doesn't mention it. Should A and B be reported as a clone of their own?
+    # copy of B. The README gives this as a limit. Should A and B be reported as a clone of their own?
     # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/50
     @undecided
     Scenario: A near copy goes unreported when the other one is near to something larger too
