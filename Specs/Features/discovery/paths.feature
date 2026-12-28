@@ -182,6 +182,7 @@ Feature: The paths on the command line are the files to scan, and the folders to
 
     # A folder renamed, or a typo in a CI job, takes files out of the scan, and the job still passes. Should a path that
     # isn't there be a usage error?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/45
     @undecided
     Scenario: A path that doesn't exist is ignored if another has files
       Given the Swift file "Sources/Cart.swift":
@@ -208,6 +209,7 @@ Feature: The paths on the command line are the files to scan, and the folders to
 
     # The report counts the files it read, and doesn't say that there was another. Should it name the file, as it says
     # how many generated files were skipped?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/46
     @undecided
     Scenario: A file that isn't UTF-8 is not scanned
       Given the Swift file "Cart.swift":

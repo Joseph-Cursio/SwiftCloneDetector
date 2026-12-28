@@ -221,7 +221,8 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
         | A.swift:1-8, B.swift:1-11, C.swift:1-15 |
 
     # Each copy goes in one clone, and the largest is placed first. So B goes with C, and nothing says that A is a near
-    # copy of B. The README doesn't mention it. Should A and B be reported as a clone of their own?
+    # copy of B. The README gives this as a limit. Should A and B be reported as a clone of their own?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/50
     @undecided
     Scenario: A near copy goes unreported when the other one is near to something larger too
       When the command "swift-clone-detector --type3 --similarity 0.82 A.swift B.swift" is run
@@ -292,6 +293,7 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
     # Any two members are of one kind. So are any two statements, and a top-level declaration counts as a statement. So
     # a function and an initializer are told apart only when one is a member and the other isn't. Should a method
     # be compared with an initializer?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/51
     @undecided
     Scenario: A method is compared with an initializer, as both are members
       Given the Swift file "Order.swift":
@@ -313,6 +315,7 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
 
     # The same question, for a function and a struct. There is little in the struct but the initializer, so they score
     # high.
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/51
     @undecided
     Scenario: A function is compared with a struct, as both are at the top level
       Given the Swift file "Load.swift":
@@ -705,6 +708,7 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
 
     # B is a near copy of A and D, which are the same, but goes with C, as in the rule above. A and D are left as a
     # clone of their own, 100% similar, though the two alone aren't reported. Should they be left to the default pass?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/50
     @undecided
     Scenario: Two exact copies are a clone by themselves when the near copy of both goes elsewhere
       Given the Swift file "A.swift":
@@ -772,6 +776,7 @@ Feature: --type3 reports copies that are nearly the same, by a score from 0 to 1
     # swapped, it isn't renamed one to one. --type3 doesn't look at which name is where, so it takes the copy for an
     # exact one and leaves it out. One more statement makes it a near copy, so of the two, the closer copy is the one
     # that is missed. Should --type3 report it?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/52
     @undecided
     Scenario: A copy with two names swapped is neither a renamed copy nor a near one
       Given the Swift file "A.swift":
