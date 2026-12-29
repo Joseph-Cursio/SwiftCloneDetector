@@ -102,7 +102,7 @@ Feature: A baseline file keeps the clones a project has accepted from one run to
       When "swift-clone-detector --write-baseline known.json Sources" is run in a terminal
       Then the baseline file "known.json" holds:
         | key                  | value             |
-        | version              | 2                 |
+        | version              | 3                 |
         | clones               | 1 item            |
         | clones.0.files       | 2 items           |
         | clones.0.files.0     | Sources/Fee.swift |
@@ -194,12 +194,17 @@ Feature: A baseline file keeps the clones a project has accepted from one run to
       Then the exit code is 64
       And the error is "baseline file at known.json is not a valid baseline"
 
-    # Version 1 knew a clone by less, so its fingerprints mean something else.
-    Scenario: A file from an earlier version of the tool
+    # Those versions knew a clone by other things, so their fingerprints mean something else.
+    Scenario Outline: A file from an earlier version of the tool
       Given the baseline file "known.json":
         """json
-        {"version": 1, "clones": []}
+        {"version": <version>, "clones": []}
         """
       When "swift-clone-detector --baseline known.json Sources" is run in a terminal
       Then the exit code is 64
-      And the error is "baseline at known.json is version 1; this tool writes version 2. Regenerate it with --write-baseline."
+      And the error is "baseline at known.json is version <version>; this tool writes version 3. Regenerate it with --write-baseline."
+
+      Examples:
+        | version |
+        | 1       |
+        | 2       |

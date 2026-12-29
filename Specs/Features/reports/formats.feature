@@ -208,7 +208,7 @@ Feature: Every report says where each copy is, for the reader it is meant for
         | runs.0.results.0.ruleId                                            | type1-2-clone                                    |
         | runs.0.results.0.level                                             | warning                                          |
         | runs.0.results.0.message.text                                      | Type-1/2 clone: 2 instances, 63 nodes (~4 lines) |
-        | runs.0.results.0.partialFingerprints.swiftCloneDetector/v2         | a558ac00154ef5bd                                 |
+        | runs.0.results.0.partialFingerprints.swiftCloneDetector/v3         | a558ac00154ef5bd                                 |
         | runs.0.results.0.locations                                         | 2 items                                          |
         | runs.0.results.0.locations.0.physicalLocation.artifactLocation.uri | Sources/Fee.swift                                |
         | runs.0.results.0.locations.0.physicalLocation.region.startLine     | 1                                                |

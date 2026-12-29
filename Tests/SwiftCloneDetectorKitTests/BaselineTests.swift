@@ -67,15 +67,39 @@ struct BaselineTests {
         #expect(cloneFingerprint(for: pair) != cloneFingerprint(for: triple))
     }
 
-    @Test("near-miss similarity bucket participates in identity")
-    func differsOnSimilarityBucket() {
+    @Test("a near-miss clone's similarity is no part of its fingerprint")
+    func ignoresSimilarity() {
         let instances = [instance("a.swift", 1, 5), instance("b.swift", 1, 5)]
-        let high = cloneClass(instances, similarity: 0.95)
-        let low = cloneClass(instances, similarity: 0.80)
-        #expect(cloneFingerprint(for: high) != cloneFingerprint(for: low))
-        // Trivial float drift within the same percent bucket stays identical.
-        let jitter = cloneClass(instances, similarity: 0.9501)
-        #expect(cloneFingerprint(for: high) == cloneFingerprint(for: jitter))
+        let high = cloneClass(instances, codeHashes: [1, 2], similarity: 0.95)
+        let low = cloneClass(instances, codeHashes: [1, 2], similarity: 0.80)
+        #expect(cloneFingerprint(for: high) == cloneFingerprint(for: low))
+    }
+
+    // How similar the copies are depends on how rare each construct is in all the files.
+    @Test("a file that has nothing to do with a near-miss clone changes its similarity, not its fingerprint")
+    func otherFilesKeepNearMissFingerprint() throws {
+        let copies = [("a.swift", ""), ("b.swift", "log(key)")].map { path, extra in
+            SourceInput(path: path, text: body("sum", "+", extra: extra))
+        }
+        let checks = ["isPaid", "isOpen"].map { "if order.\($0) {\nsend(order)\n}" }
+        let unrelated = SourceInput(
+            path: "c.swift",
+            text: "func check(_ order: Order) {\n\(checks.joined(separator: "\n"))\n}"
+        )
+        let pass = NearMissFinder(minMass: 10, similarityThreshold: 0.5, minDistinctiveness: 0)
+        func pair(in sources: [SourceInput]) throws -> CloneClass {
+            try #require(pass.find(in: sources).first { Set($0.instances.map(\.path)) == ["a.swift", "b.swift"] })
+        }
+
+        // Fingerprints once had the similarity to the nearest percent, so a smaller change would prove nothing.
+        func percent(_ clone: CloneClass) throws -> Double {
+            (try #require(clone.similarity) * 100).rounded()
+        }
+
+        let alone = try pair(in: copies)
+        let together = try pair(in: copies + [unrelated])
+        #expect(try percent(alone) != percent(together))
+        #expect(cloneFingerprint(for: alone) == cloneFingerprint(for: together))
     }
 
     @Test("partition separates known from new clones")

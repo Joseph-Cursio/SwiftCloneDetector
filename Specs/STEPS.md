@@ -20,7 +20,7 @@ Swift code that doesn't parse fails the step, as the parser would repair it and 
 | `Given the Swift files:` and a table of one column, with no header | Files of the project, by their paths, where what is in them doesn't matter. | Writes each, holding an empty struct. |
 | `Given the project's clones are recorded as the baseline` | What `--write-baseline` does with the project as it is now and the default options. A project with no clones fails the step. | Scans as `When the project is scanned` does, and makes a `Baseline` of the clones. |
 | `Given the project's clones are recorded as the baseline with the options {string}` | The same with these options, which are read as in `the project is scanned with the options {string}`. | The same. |
-| `Given the baseline records the clone:` and a table with the columns `instances`, `mass`, `code` and `similarity` | A baseline that has this clone, described by the parts of it the fingerprint has. | A `Baseline` of a `CloneClass` for each row. |
+| `Given the baseline records the clone:` and a table with the columns `instances`, `mass`, `code` and `similarity` | A baseline that has this clone. The fingerprint is made of the mass, the code and the file of each copy. The line numbers and the similarity are there to show that they don't count. | A `Baseline` of a `CloneClass` for each row. |
 | `Given the baseline file {string}:` and a doc string | A baseline file as it is given, for one the tool refuses. Its name ends in `.json`. | Writes it. |
 
 ## When

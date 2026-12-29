@@ -12,10 +12,13 @@
 /// A stable, process-independent identity for a clone class.
 ///
 /// Built from the clone's mass, instance count, the code of each copy (see
-/// ``CloneClass/codeHashes``), the file each copy is in and — for near-miss classes —
-/// its similarity bucket. Deliberately *excludes* absolute line numbers so the
-/// identity survives the clone drifting up or down its files as surrounding code
-/// changes.
+/// ``CloneClass/codeHashes``) and the file each copy is in. Deliberately *excludes*
+/// absolute line numbers so the identity survives the clone drifting up or down its
+/// files as surrounding code changes.
+///
+/// A near-miss clone's similarity is left out too. It depends on how rare each
+/// construct is in all the files scanned, so any other file can change it, and what
+/// it says of the copies themselves is in their code already.
 ///
 /// Two clones can have the same one: with `.type1`, code copied in two files, and
 /// the same code by other names copied in those files too. So can two runs of
@@ -24,11 +27,6 @@ public func cloneFingerprint(for cloneClass: CloneClass) -> String {
     var hash = FNV64()
     hash.combine(UInt64(cloneClass.mass))
     hash.combine(UInt64(cloneClass.instances.count))
-    if let similarity = cloneClass.similarity {
-        // Bucket to whole percent so trivial float drift doesn't shift identity.
-        let percentScale = 100.0
-        hash.combine(UInt64(max(0, (similarity * percentScale).rounded())))
-    }
     for codeHash in cloneClass.codeHashes {
         hash.combine(codeHash)
     }

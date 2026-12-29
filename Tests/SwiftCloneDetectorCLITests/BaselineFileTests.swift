@@ -31,13 +31,14 @@ struct BaselineFileTests {
         }
     }
 
-    // Version 1 has fingerprints without the code: none of them would match.
-    @Test("a baseline of an earlier version is refused with what to do")
-    func refusesAnEarlierVersion() throws {
-        let old = Baseline(clones: [], version: 1)
+    // Version 1 has fingerprints without the code, and version 2 has a near-miss clone's
+    // similarity in them: some or all of them wouldn't match.
+    @Test("a baseline of an earlier version is refused with what to do", arguments: 1..<Baseline.currentVersion)
+    func refusesAnEarlierVersion(_ version: Int) throws {
+        let old = Baseline(clones: [], version: version)
         try withFile(makeEncoder().encode(old)) {
             let message = error { _ = try loadBaseline(at: file.path) }
-            #expect(message?.contains("is version 1") == true)
+            #expect(message?.contains("is version \(version)") == true)
             #expect(message?.contains("Regenerate it with --write-baseline") == true)
         }
     }

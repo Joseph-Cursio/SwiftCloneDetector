@@ -117,7 +117,7 @@ struct ReporterTests {
         #expect(result["level"] as? String == "warning")
 
         let prints = try #require(result["partialFingerprints"] as? [String: Any])
-        #expect(prints["swiftCloneDetector/v2"] as? String == cloneFingerprint(for: clone))
+        #expect(prints["swiftCloneDetector/v3"] as? String == cloneFingerprint(for: clone))
 
         let locations = try #require(result["locations"] as? [[String: Any]])
         #expect(locations.count == 2)

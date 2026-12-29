@@ -66,7 +66,7 @@ A *feature* here is a file of *scenarios*, examples that [run as tests](README.m
 - **Features:** [fingerprint](Features/baseline/fingerprint.feature), [file](Features/baseline/file.feature) and [exit_codes](Features/command/exit_codes.feature).
 - **Not met:** some changes make a known clone new, and so fail the build, though nobody has made another copy: [renaming a file](Features/baseline/fingerprint.feature) that has a copy, adding the same line to every copy, or removing one copy of three. You then have to write the baseline again, which accepts every clone there is at that moment.
 - **Open questions:**
-  - Should a file that has nothing to do with a near copy be able to [make it new](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/56)? Today it can, with `--type3` or `--all`. The new file changes how similar the two copies score, and one percent is enough to fail the build.
+  - Should a file that has nothing to do with a near copy be able to [make it new](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/56)? With `--type3` or `--all` it still can, by changing which copies are similar enough to be reported together.
   - Should a run say which clones in the baseline [are gone](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/57)? Today they stay in it without a word. If somebody copies the same code back to the same files, the build passes.
 - **Gap:** [the same output every time](../README.md#output-formats) the same command is run. A [script](../Scripts/check-reproducibility.sh) checks it.
 - **Met when:** a team keeps the check on for some months, and it fails only for copies that somebody added. Not measured.
