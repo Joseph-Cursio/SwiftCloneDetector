@@ -50,7 +50,7 @@ extension CloneStepsTests {
         Case(
             testDescription: "the wrong value in a baseline file",
             steps: recordedFile + "Then the baseline file \"known.json\" holds:\n  | key | value |\n  | version | 1 |",
-            message: "+ | version | 2     |"
+            message: "+ | version | 3     |"
         ),
     ]
 

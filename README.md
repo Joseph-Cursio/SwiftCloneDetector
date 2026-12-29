@@ -244,22 +244,28 @@ swift run swift-clone-detector --min-mass 60 --write-baseline clones-baseline.js
 swift run swift-clone-detector --min-mass 60 --baseline clones-baseline.json Sources
 ```
 
-A clone's baseline identity is its code, its mass, the file each copy is in and,
-for a near-miss clone, its similarity to the nearest percent — deliberately **not**
-its absolute line numbers. In the code, the values of numbers and strings don't
-count, and names only by which of them are the same. So a recorded clone stays
-suppressed when it drifts up or down its files, and when something in it is renamed,
-unless to a name it already uses. It resurfaces as new when its code changes (`true`
-to `false`, or `1` to `1.5`, is a change), or when it has a copy more or fewer, or
-one in another file.
+A clone's baseline identity is its code, its mass and the file each copy is in. Its
+absolute line numbers are deliberately left out. So is the similarity of a near-miss
+clone, as adding or changing any other file can move it. In the code, the values of
+numbers and strings don't count, and names only by which of them are the same. So a
+recorded clone stays suppressed when it drifts up or down its files, and when
+something in it is renamed, unless to a name it already uses. It resurfaces as new
+when its code changes (`true` to `false`, or `1` to `1.5`, is a change), or when it
+has a copy more or fewer, or one in another file.
+
+With `--type3` or `--all`, adding or changing a file that has nothing to do with a
+near-miss clone can still make a clone new. The similarity decides what is reported,
+so a small change in it can bring two copies over the `--similarity` threshold, or
+add a copy to a recorded clone or take one out of it.
 
 Two clones can have the same identity, such as one copied again by other names with
 `--type1`. If a run finds more of them than the baseline has, it reports them all,
 as it can't tell which is new.
 
-A baseline of version 1, written before the code was part of this, is refused:
-write it again with `--write-baseline`. That accepts every clone there is now, so
-first check with the version that wrote it that there are no new ones.
+A baseline of version 1, written before the code was part of this, is refused, and so
+is one of version 2, which had the similarity in it. Write it again with
+`--write-baseline`. That accepts every clone there is now, so first check with the
+version that wrote it that there are no new ones.
 
 The baseline file is sorted by fingerprint and carries each clone's files/mass, so
 its diffs are reviewable in a pull request. Generate and check the baseline with

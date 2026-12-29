@@ -1,10 +1,10 @@
 Feature: A baseline knows a clone by its code, not by where it is
   --write-baseline records the clones a project already has, and a run with --baseline reports only the others. A clone
-  is known by a fingerprint of its code, its size in syntax nodes (its mass), the file each copy is in and, for a
-  near-miss clone, how similar the copies are. Line numbers are left out, so it stays known as the code around it moves.
+  is known by a fingerprint of its code, its size in syntax nodes (its mass) and the file each copy is in. Line numbers
+  are left out, so it stays known as the code around it moves. The similarity of a near-miss clone is left out too.
   Of the code, the values of numbers and strings are left out, and names count only by which of them are the same.
 
-  Rule: The fingerprint is the mass, the code, the file of each copy and the similarity
+  Rule: The fingerprint is the mass, the code and the file of each copy
 
     Scenario: What makes an exact clone new
       Given the baseline records the clone:
@@ -21,25 +21,18 @@ Feature: A baseline knows a clone by its code, not by where it is
         | A.swift:10-20, A.swift:30-40                  | 100  | sum     |            | no    |
         | A.swift:10-20, C.swift:30-40                  | 100  | sum     |            | no    |
         | A.swift:10-20, Sub/B.swift:30-40              | 100  | sum     |            | no    |
-        | A.swift:10-20, B.swift:30-40                  | 100  | sum     | 1.0        | no    |
 
-    Scenario: A near-miss clone's similarity counts to the nearest percent
+    Scenario: How similar the copies of a near-miss clone are doesn't count
       Given the baseline records the clone:
         | instances                  | mass | code         | similarity |
         | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.87       |
       Then the baseline knows these clones:
         | instances                  | mass | code         | similarity | known |
-        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.874      | yes   |
-        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.866      | yes   |
-        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.876      | no    |
-        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.864      | no    |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.88       | yes   |
+        | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.95       | yes   |
 
-    # How much a near copy's score counts each construct depends on how rare it is in all the files scanned. So a file
-    # that has nothing to do with the clone can move the score by a percent, and the baseline then takes it for another
-    # clone. Should a near-miss clone be known by something that other files can't change?
-    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/56
-    @undecided
-    Scenario: Adding an unrelated file can make a near-miss clone new
+    # The similarity counts each construct by how rare it is in all the files scanned, so another file can change it.
+    Scenario: A near-miss clone stays known when an unrelated file changes only its similarity
       Given the Swift file "Load.swift":
         """swift
         func load(from url: URL) throws -> User {
@@ -76,8 +69,65 @@ Feature: A baseline knows a clone by its code, not by where it is
         }
         """
       When the project is scanned against the baseline with the options "--type3"
+      Then no clones are reported
+      And the number of clones the baseline suppresses is 1
+
+    # The similarity also decides which copies are reported together, so another file can still take one out of a clone.
+    # Should it be able to make the build fail?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/56
+    @undecided
+    Scenario: Adding an unrelated file can take a copy out of a near-miss clone, which makes it new
+      Given the Swift file "Load.swift":
+        """swift
+        func load(from url: URL) throws -> User {
+            let data = try Data(contentsOf: url)
+            guard !data.isEmpty else {
+                throw LoadError.empty
+            }
+            return try decoder.decode(User.self, from: data)
+        }
+        """
+      And the Swift file "Reload.swift":
+        """swift
+        func load(from url: URL) throws -> User {
+            let data = try Data(contentsOf: url)
+            log(url)
+            guard !data.isEmpty else {
+                throw LoadError.empty
+            }
+            return try decoder.decode(User.self, from: data)
+        }
+        """
+      And the Swift file "Refresh.swift":
+        """swift
+        func load(from url: URL) throws -> User {
+            let data = try Data(contentsOf: url)
+            log(url)
+            log(url)
+            log(url)
+            guard !data.isEmpty else {
+                throw LoadError.empty
+            }
+            return try decoder.decode(User.self, from: data)
+        }
+        """
+      And the project's clones are recorded as the baseline with the options "--type3"
+      When the project is scanned against the baseline with the options "--type3"
+      Then no clones are reported
+      Given the Swift file "Rules.swift":
+        """swift
+        struct Rules {
+            func check(_ order: Order) -> Bool {
+                guard order.isPaid else { return false }
+                guard order.isOpen else { return false }
+                guard order.hasItems else { return false }
+                return true
+            }
+        }
+        """
+      When the project is scanned against the baseline with the options "--type3"
       Then the clones reported are:
-        | Load.swift:1-7, Reload.swift:1-8 |
+        | Refresh.swift:1-10, Reload.swift:1-8 |
 
     Scenario: The code of every copy of a near-miss clone counts
       Given the baseline records the clone:

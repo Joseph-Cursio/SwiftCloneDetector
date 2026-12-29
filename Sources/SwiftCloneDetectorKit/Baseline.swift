@@ -10,8 +10,9 @@
 public struct Baseline: Codable, Sendable, Equatable {
     /// Bumped if the fingerprint scheme ever changes, so a stale baseline is
     /// detectable rather than silently mismatching every clone. Version 1 left out
-    /// the code, so a clone could be taken for another of its size.
-    public static let currentVersion = 2
+    /// the code, so a clone could be taken for another of its size. Version 2 had a
+    /// near-miss clone's similarity, which files that have nothing to do with it change.
+    public static let currentVersion = 3
 
     public let version: Int
     public let clones: [BaselineEntry]
