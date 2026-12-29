@@ -18,6 +18,8 @@ import SwiftParser
 /// A scan makes the calls `CloneDetectorCommand.run()` makes, up to the report.
 /// It doesn't call `run()`, which prints: the CLI's integration tests capture
 /// the process's stdout, and a scenario running beside them would write into it.
+/// A scenario about what is printed runs the built tool instead, as a process of
+/// its own.
 final class CloneWorld {
     /// What a scan found.
     struct Scan {
@@ -39,8 +41,12 @@ final class CloneWorld {
     private(set) var file: String?
     /// The baseline a scenario recorded.
     private(set) var baseline: Baseline?
-    /// What the last scan found, or nil once a file has changed since.
+    /// What the last scan found, or nil once a file has changed or the built tool
+    /// was run since.
     private(set) var scan: Scan?
+    /// What the last run of the built tool did, or nil once a file has changed or
+    /// something was scanned since.
+    private(set) var run: Terminal.Run?
 
     /// The project's folder, made when its first file is written.
     private let project = FileManager.default.temporaryDirectory
@@ -76,13 +82,13 @@ final class CloneWorld {
     }
 
     private func write(_ data: Data, to path: String) throws {
-        let url = project.appendingPathComponent(path)
+        let url = try url(of: path)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(),
             withIntermediateDirectories: true
         )
         try data.write(to: url)
-        scan = nil
+        forgetResults()
     }
 
     func change(_ path: String, to text: String) throws {
@@ -93,10 +99,41 @@ final class CloneWorld {
     func rename(_ path: String, to newPath: String) throws {
         try requireFile(at: path)
         try FileManager.default.moveItem(
-            at: project.appendingPathComponent(path),
-            to: project.appendingPathComponent(newPath)
+            at: url(of: path),
+            to: url(of: newPath)
         )
+        forgetResults()
+    }
+
+    func delete(_ path: String) throws {
+        try requireFile(at: path)
+        try FileManager.default.removeItem(at: url(of: path))
+        forgetResults()
+    }
+
+    /// Write a baseline file as it is given, which may be one the tool refuses.
+    func writeBaselineFile(_ text: String, to path: String) throws {
+        try expect(path.hasSuffix(".json"), "A baseline file here is named .json, so that no scan reads it.")
+        try write(Data(text.utf8), to: path)
+    }
+
+    func read(_ path: String) throws -> String {
+        try requireFile(at: path)
+        return try String(contentsOf: url(of: path), encoding: .utf8)
+    }
+
+    /// Where `path` is in the project's folder, which it can't lead out of.
+    private func url(of path: String) throws -> URL {
+        try expect(
+            !path.isEmpty && !path.hasPrefix("/") && !path.split(separator: "/").contains(".."),
+            "A path here is in the project's folder, and relative to it."
+        )
+        return project.appendingPathComponent(path)
+    }
+
+    private func forgetResults() {
         scan = nil
+        run = nil
     }
 
     // MARK: Scanning
@@ -117,18 +154,32 @@ final class CloneWorld {
 
     /// Scan as a command line run in the project's folder does.
     func run(_ commandLine: String) throws {
-        let words = commandLine.split(separator: " ").map(String.init)
-        try expect(words.first == ToolInfo.name, "A command line starts with \(ToolInfo.name).")
-        let command = try parse(Array(words.dropFirst()))
+        let command = try parse(arguments(of: commandLine))
         try expect(
             command.excludePatterns.isEmpty && command.baselinePath == nil && command.writeBaselinePath == nil,
             "A command line here doesn't take --exclude, --baseline or --write-baseline."
         )
+        try scan(command, baseline: nil)
+    }
+
+    /// Run the built tool in the project's folder, as a program of its own.
+    func runInTerminal(_ commandLine: String) throws {
+        let arguments = try arguments(of: commandLine)
+        try expect(FileManager.default.fileExists(atPath: project.path), "The project has no files yet.")
+        forgetResults()
+        run = try Terminal.run(arguments, in: project)
+    }
+
+    /// The words after the tool's name. A path among them can't lead out of the
+    /// project's folder.
+    private func arguments(of commandLine: String) throws -> [String] {
+        let words = commandLine.split(separator: " ").map(String.init)
+        try expect(words.first == ToolInfo.name, "A command line starts with \(ToolInfo.name).")
         try expect(
-            (command.paths + command.sharedPaths).allSatisfy { !$0.hasPrefix("/") && !$0.contains("..") },
+            words.allSatisfy { !$0.hasPrefix("/") && !$0.contains("=/") && !$0.contains("..") },
             "A path here is in the project's folder, and relative to it."
         )
-        try scan(command, baseline: nil)
+        return Array(words.dropFirst())
     }
 
     private func parse(_ arguments: [String]) throws -> CloneDetectorCommand {
@@ -159,6 +210,7 @@ final class CloneWorld {
         let found = command.findClones(in: sources)
         let crossProject = command.crossProject ? CrossProjectAnalyzer(roots: roots).analyze(found) : nil
         let split = (baseline ?? Baseline(clones: [])).partition(crossProject?.map(\.cloneClass) ?? found)
+        run = nil
         scan = Scan(
             files: sources.map(\.path).sorted(),
             reported: split.new,
@@ -191,6 +243,13 @@ final class CloneWorld {
         return scan
     }
 
+    func requireRun() throws -> Terminal.Run {
+        guard let run else {
+            throw StepFailure("Nothing was run in a terminal yet: a When step must come before this.")
+        }
+        return run
+    }
+
     func requireBaseline() throws -> Baseline {
         guard let baseline else {
             throw StepFailure("There is no baseline yet: a Given step must come before this.")
@@ -200,7 +259,7 @@ final class CloneWorld {
 
     private func requireFile(at path: String) throws {
         try expect(
-            FileManager.default.fileExists(atPath: project.appendingPathComponent(path).path),
+            FileManager.default.fileExists(atPath: url(of: path).path),
             "The project has no file \"\(path)\"."
         )
     }
