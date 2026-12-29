@@ -34,6 +34,51 @@ Feature: A baseline knows a clone by its code, not by where it is
         | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.876      | no    |
         | A.swift:1-10, B.swift:1-12 | 100  | sum, product | 0.864      | no    |
 
+    # How much a near copy's score counts each construct depends on how rare it is in all the files scanned. So a file
+    # that has nothing to do with the clone can move the score by a percent, and the baseline then takes it for another
+    # clone. Should a near-miss clone be known by something that other files can't change?
+    # https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/56
+    @undecided
+    Scenario: Adding an unrelated file can make a near-miss clone new
+      Given the Swift file "Load.swift":
+        """swift
+        func load(from url: URL) throws -> User {
+            let data = try Data(contentsOf: url)
+            guard !data.isEmpty else {
+                throw LoadError.empty
+            }
+            return try decoder.decode(User.self, from: data)
+        }
+        """
+      And the Swift file "Reload.swift":
+        """swift
+        func load(from url: URL) throws -> User {
+            let data = try Data(contentsOf: url)
+            log(url)
+            guard !data.isEmpty else {
+                throw LoadError.empty
+            }
+            return try decoder.decode(User.self, from: data)
+        }
+        """
+      And the project's clones are recorded as the baseline with the options "--type3"
+      When the project is scanned against the baseline with the options "--type3"
+      Then no clones are reported
+      Given the Swift file "Rules.swift":
+        """swift
+        struct Rules {
+            func check(_ order: Order) -> Bool {
+                guard order.isPaid else { return false }
+                guard order.isOpen else { return false }
+                guard order.hasItems else { return false }
+                return true
+            }
+        }
+        """
+      When the project is scanned against the baseline with the options "--type3"
+      Then the clones reported are:
+        | Load.swift:1-7, Reload.swift:1-8 |
+
     Scenario: The code of every copy of a near-miss clone counts
       Given the baseline records the clone:
         | instances                  | mass | code         | similarity |

@@ -310,8 +310,13 @@ is marked there too.
   [runs](Specs/Features/sequence/runs.feature) `--sequence` finds.
 - **Reports:** how [several passes](Specs/Features/passes/combining.feature) combine,
   what [`--cross-project`](Specs/Features/cross-project/projects.feature) keeps, and
-  which edits [keep a clone known](Specs/Features/baseline/fingerprint.feature) to a
-  baseline.
+  what the [text, JSON and SARIF reports](Specs/Features/reports/formats.feature) say.
+- **Builds:** when the command [exits with 0, 2 and 64](Specs/Features/command/exit_codes.feature),
+  what a [baseline file](Specs/Features/baseline/file.feature) holds, and which edits
+  [keep a clone known](Specs/Features/baseline/fingerprint.feature) to it.
+
+[What users should be able to do](Specs/OUTCOMES.md) groups the same features by
+outcome, and says what is missing.
 
 ## Limitations (by design)
 

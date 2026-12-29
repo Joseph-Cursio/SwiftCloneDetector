@@ -24,6 +24,7 @@ enum CloneSteps {
         try defineCloneChecks(in: &registry)
         try defineReportChecks(in: &registry)
         try defineBaselines(in: &registry)
+        try defineTerminal(in: &registry)
         return registry
     }
 
@@ -194,7 +195,7 @@ enum CloneSteps {
         value.text.split(separator: " ").map(String.init)
     }
 
-    private static func int(_ value: ParameterValue) throws -> Int {
+    static func int(_ value: ParameterValue) throws -> Int {
         guard case let .int(number) = value else {
             throw StepFailure("Expected a whole number, not \"\(value.text)\".")
         }

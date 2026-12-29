@@ -214,7 +214,7 @@ struct CloneStepsTests {
         .deletingLastPathComponent()
         .appendingPathComponent("STEPS.md")
 
-    @Test("the last step fails, and says why", arguments: falseClaims + misuses + reportCases)
+    @Test("the last step fails, and says why", arguments: falseClaims + misuses + reportCases + terminalCases)
     func theLastStepFails(_ glue: Case) async throws {
         let source = "Feature: F\nScenario: S\n" + glue.steps
         let pickle = try #require(PickleCompiler.compile(GherkinParser.parse(source, uri: "glue.feature")).first)
