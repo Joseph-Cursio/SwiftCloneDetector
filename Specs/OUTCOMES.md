@@ -1,6 +1,6 @@
 # Desired outcomes
 
-What people should be able to do with swift-clone-detector, the features that serve each outcome, and what is missing. **Six of the ten outcomes have features, and four have none:** keeping a copy on purpose, seeing whether duplication is going down, being quick enough to run on every change, and getting started. The tool took under 10 seconds on two projects of up to 1,000 files, but the README doesn't say how to install it.
+What people should be able to do with swift-clone-detector, the features that serve each outcome, and what is missing. **Six of the ten outcomes have features, and four have none:** keeping a copy on purpose, seeing whether duplication is going down, being quick enough to run on every change, and getting started. The tool took under 10 seconds on two projects of up to 1,000 files, but the README doesn't say how to install it. To choose what to do, start with [what to work on next](#what-to-work-on-next).
 
 swift-clone-detector is for Swift developers and teams who want to find copied code in their projects and stop more of it from getting in. Its library, `SwiftCloneDetectorKit`, is for people who build tools on it, and this page leaves them out.
 
@@ -21,11 +21,21 @@ A *feature* here is a file of *scenarios*, examples that [run as tests](README.m
 
 **How far to trust this page.** The gaps were found on 29 December 2026 by reading the docs, the features, the code and the open issues, and by trying the commands. The times were measured that day on one Mac, an M5 Pro. Only what matters most to a user is here. For the rest, see the [open issues](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues).
 
+## What to work on next
+
+The most serious first, as judged from this page on 29 December 2026. The order is a suggestion. One more silent problem is left out, because fewer people will meet it: a library named with `--shared` isn't checked unless `--cross-project` is there too ([outcome 8](#8-i-can-see-which-code-my-apps-should-share-through-a-library)).
+
+1. **A check can pass without looking at all your files.** If a folder is renamed, or its name is mistyped in a CI job, the tool skips it and can still say that there are no clones. A file that isn't UTF-8 text is skipped the same way. Nobody is told. *Decision first:* should a missing folder, or a file that can't be read, stop the run or only give a warning? *Then a fix, small: one part of the code finds and reads the files for every kind of run.* [Issue 45](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/45) and [issue 46](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/46), [outcome 3](#3-i-know-which-of-my-files-were-checked-and-none-is-missed-without-my-knowing).
+2. **Someone new isn't told how to install it.** The README's main commands work only inside a copy of this repo, and it doesn't say to make one. *Docs, small: one section on getting a copy, building it with `-c release` and running it on your own project, which already works.* Whether to publish releases as well can be decided later. No issue yet, [outcome 10](#10-i-can-get-from-the-readme-to-a-first-report-on-my-own-project).
+3. **Nobody has checked that GitHub shows a new copy on a pull request.** The README says that it does. GitHub's docs suggest that it often won't, so a team that relies on it could miss new copies. *Try it first, on a test repo. Then a change to the README, or a fix, medium: the report for GitHub would need an entry for each copy, and its scenarios would change too.* [Issue 58](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/58), [outcome 4](#4-the-report-tells-me-what-was-copied-where-and-how-sure-the-tool-is).
+4. **Tidying up can fail the build.** A team that uses a baseline gets a "new" clone when someone renames a file that holds one of the copies, or removes one copy of three. The way out is to write the baseline again, and that also accepts any copy that really is new. *Decision first:* should a clone stay known after both of these changes? *Then a fix, medium: what the baseline file holds and how clones are compared with it would both change, and every team would have to write its baseline again.* No issue yet, [outcome 5](#5-my-build-fails-for-new-duplication-and-not-for-what-was-already-there).
+5. **A run with no options can find nothing when there are near copies.** It says "No Type-1/2 clones found", which leaves out copies that were changed later. Someone new may take that as the whole answer, because the report doesn't mention `--all`. *Fix, small: one more line in the text report, which is put together in one place. The scenarios and tests that quote the report change with it.* No issue yet, [outcome 1](#1-i-find-code-that-was-copied-even-if-it-was-renamed-or-changed-afterwards).
+
 ## 1. I find code that was copied, even if it was renamed or changed afterwards
 
 - **Features:** [renaming](Features/exact/renaming.feature), [similarity](Features/near-miss/similarity.feature) and [runs](Features/sequence/runs.feature).
-- **Not met:** a run with no options finds only exact and renamed copies. Nothing in its report says that `--all` would look for more.
-- **Mismatch:** the README says that the merged run [reaches full recall](../README.md#the-passes-compose) on the hand-judged cases, which means that it finds every real copy. The measured result is [14 of 15](../docs/pmd-comparison.md#type-3-scored-against-cases-read-by-hand).
+- **Not met:** a run with no options finds only exact and renamed copies. It can say "No Type-1/2 clones found", and pass, when there is a near copy. Nothing in its report says that `--all` would look for more.
+- **Mismatch:** the README says that the merged run [reaches full recall](../README.md#the-passes-compose) on the hand-judged cases, which means that it finds every real copy. The measured result is [14 of 15](../docs/pmd-comparison.md#type-3-scored-against-cases-read-by-hand). That was before December's changes to the searches, and the docs give no later result.
 - **Open questions:**
   - Should a copy in which [two names have changed places](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/52) be reported? Today no pass reports the whole copy if the names are also used elsewhere in it, and a swap like that is likely to be a bug.
   - Should a near copy be reported when its match is [also near to something larger](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/50)? Today scanning more files can make it disappear.
@@ -38,7 +48,7 @@ A *feature* here is a file of *scenarios*, examples that [run as tests](README.m
   - The default settings report a lot. On two projects of up to 1,000 files, the default pass listed 300 clones in one and 1,182 in the other. The largest come first, but nothing says which are most worth removing. With `--min-mass 60`, as in some of the README's examples, there were 94 and 556.
   - `--all` can list the same copied code twice, once for each pass that finds it. On this repo's own `Sources`, 21 of its 97 clones are wholly inside another one in the list.
 - **Open question:** should a method be reported as a [near copy of an initializer](https://github.com/Joseph-Cursio/SwiftCloneDetector/issues/51), or a function as one of a struct?
-- **Met when:** most of the clones in a report on a real project are worth removing. Not measured. The nearest evidence is the hand-judged cases, where `--all` [is right about 29 of 32](../Evaluation/README.md#what-the-set-is-and-is-not). Two of its settings were tuned on some or all of those same cases, so expect less on other code.
+- **Met when:** most of the clones in a report on a real project are worth removing. Not measured. The nearest evidence is the hand-judged cases, where `--all` [is right about 29 of 32](../Evaluation/README.md#what-the-set-is-and-is-not). Two of its settings were tuned on some or all of those same cases, so expect less on other code. This was also measured before December's changes to the searches.
 
 ## 3. I know which of my files were checked, and none is missed without my knowing
 
